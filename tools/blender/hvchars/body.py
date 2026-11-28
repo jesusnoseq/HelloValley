@@ -1,38 +1,88 @@
-"""The shared chibi base body (GDD §3.1): rounded toy-like limbs, a T-shirt (``shirt`` slot:
-torso and short sleeves) and trousers (``trousers``: pelvis and legs); hands, neck and feet
-are ``fur``, so they take the animal's tint. Every shape follows exactly one bone (rigid
-skinning; the overlapping rounded joints hide the seams).
-"""
+"""Subdivision cage for the shared body. Clothing boundaries share the same vertices."""
 
-from __future__ import annotations
-
-from hvkit.character import BONES_BY_NAME
-from hvkit.charshapes import ShapeSet
+from dataclasses import dataclass, field
+from math import cos, radians, sin
 
 
-def body_shapes() -> ShapeSet:
-    s = ShapeSet("body")
-    s.ellipsoid((0.0, 0.0, 0.335), (0.155, 0.12, 0.085), "trousers", bone="hips")
-    s.ellipsoid((0.0, 0.0, 0.52), (0.17, 0.13, 0.165), "shirt", detail=3, bone="spine")
-    s.cylinder((0.0, 0.0, 0.64), (0.0, 0.0, 0.72), 0.062, "fur", sides=10, bone="spine")
+@dataclass
+class BodyCage:
+    vertices: list = field(default_factory=list)
+    bones: list = field(default_factory=list)
+    faces: list = field(default_factory=list)
+    slots: list = field(default_factory=list)
 
-    def limbs(sign: float) -> None:
-        side = "l" if sign > 0 else "r"
+    def vertex(self, x, y, z, bone):
+        self.vertices.append((x, y, z))
+        self.bones.append(bone)
+        return len(self.vertices) - 1
 
-        def bone(name: str):
-            b = BONES_BY_NAME[f"{name}_{side}"]
-            return b.head, b.tail
+    def face(self, indices, slot):
+        self.faces.append(indices)
+        self.slots.append(slot)
 
-        a, b = bone("upper_arm")
-        s.capsule(a, b, 0.06, "shirt", bone=f"upper_arm_{side}")
-        a, b = bone("forearm")
-        s.capsule(a, b, 0.045, "fur", r2=0.042, bone=f"forearm_{side}")
-        s.ellipsoid((sign * 0.268, 0.0, 0.385), (0.05, 0.045, 0.055), "fur", bone=f"hand_{side}")
-        a, b = bone("thigh")
-        s.capsule(a, b, 0.068, "trousers", bone=f"thigh_{side}")
-        a, _ = bone("shin")
-        s.capsule(a, (sign * 0.085, 0.0, 0.075), 0.06, "trousers", r2=0.056, bone=f"shin_{side}")
-        s.ellipsoid((sign * 0.085, -0.03, 0.042), (0.06, 0.085, 0.042), "fur", bone=f"foot_{side}")
+    def bridge(self, a, b, slot, skip=()):
+        for i in range(len(a)):
+            j = (i + 1) % len(a)
+            if i not in skip:
+                self.face((a[i], a[j], b[j], b[i]), slot)
 
-    s.mirrored(limbs)
-    return s
+
+def body_cage():
+    c = BodyCage()
+    rings = []
+    for z, width, depth, slot, bone in [
+        (.305, .159, .103, 'trousers', 'hips'), (.365, .177, .124, 'trousers', 'hips'),
+        (.392, .177, .126, 'trousers', 'hips'), (.395, .184, .131, 'shirt', 'hips'),
+        (.415, .185, .133, 'shirt', 'hips'), (.492, .189, .145, 'shirt', 'spine'),
+        (.554, .158, .130, 'shirt', 'spine'), (.648, .171, .106, 'shirt', 'spine'),
+        (.676, .074, .068, 'shirt', 'spine'), (.684, .061, .058, 'fur', 'spine'),
+        (.735, .058, .056, 'fur', 'spine'),
+    ]:
+        ring = [c.vertex(width*cos(radians(a)), depth*sin(radians(a)), z, bone) for a in range(0, 360, 45)]
+        if rings:
+            # Omit the side panels between underarm and shoulder for the sleeves.
+            c.bridge(rings[-1], ring, slot, (7, 0, 3, 4) if len(rings) == 7 else ())
+        rings.append(ring)
+    c.face(rings[-1], 'fur')
+    inseam = c.vertex(0, 0, .277, 'hips')
+
+    for sign, side in [(1, 'l'), (-1, 'r')]:
+        def index(i):
+            return (i if sign == 1 else 4-i) % 8
+
+        def limb(opening, angles, profile):
+            previous = opening
+            for x, y, z, width, depth, tilt, slot, bone in profile:
+                ring = []
+                for a in map(radians, angles):
+                    dx = width*cos(a)
+                    ring.append(c.vertex(sign*(x+dx), y+depth*sin(a), z+tilt*dx, f'{bone}_{side}'))
+                c.bridge(previous, ring, slot)
+                previous = ring
+            c.face(previous, slot)
+
+        leg = [rings[0][index(i)] for i in (-2,-1,0,1,2)] + [inseam]
+        limb(leg, (-120,-60,0,60,120,180), [
+            (.084,0,.256,.084,.100,0,'trousers','thigh'),
+            (.085,0,.195,.078,.084,0,'trousers','thigh'),
+            (.085,0,.146,.074,.079,0,'trousers','shin'),
+            (.085,0,.081,.071,.073,0,'trousers','shin'),
+            (.085,0,.071,.070,.072,0,'trousers','shin'),
+            (.085,-.012,.064,.062,.075,0,'fur','foot'),
+            (.085,-.033,.042,.072,.104,0,'fur','foot'),
+            (.085,-.035,.006,.066,.092,0,'fur','foot'),
+            (.085,-.035,0,.056,.079,0,'fur','foot'),
+        ])
+        arm = [rings[6][index(i)] for i in (-1,0,1)] + [rings[7][index(i)] for i in (1,0,-1)]
+        limb(arm, (-120,180,120,60,0,-60), [
+            (.181,0,.595,.060,.070,.55,'shirt','upper_arm'),
+            (.214,0,.540,.060,.065,.40,'shirt','upper_arm'),
+            (.218,0,.530,.060,.064,.38,'shirt','upper_arm'),
+            (.221,0,.525,.049,.051,.35,'fur','upper_arm'),
+            (.233,0,.488,.049,.050,.30,'fur','forearm'),
+            (.254,0,.428,.041,.043,.25,'fur','forearm'),
+            (.266,-.003,.400,.053,.050,.20,'fur','hand'),
+            (.269,-.006,.366,.051,.049,.12,'fur','hand'),
+            (.269,-.006,.346,.032,.032,.08,'fur','hand'),
+        ])
+    return c

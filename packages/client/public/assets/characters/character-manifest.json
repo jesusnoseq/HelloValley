@@ -26,7 +26,7 @@
   },
   "body": {
     "file": "body.glb",
-    "tris": 1716,
+    "tris": 2400,
     "bones": [
       "root",
       "hips",

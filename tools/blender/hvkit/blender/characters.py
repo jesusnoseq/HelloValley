@@ -20,10 +20,11 @@ import math
 import os
 from typing import Dict, List, Optional, Tuple
 
+import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
-from hvchars import ANIMAL_IDS, OUTFIT_IDS, animal_parts, body_shapes, outfit_parts
+from hvchars import ANIMAL_IDS, OUTFIT_IDS, animal_parts, body_cage, outfit_parts
 from hvchars.animals import animal_file
 from hvchars.animations import CLIPS, get_clip
 from hvchars.outfits import NPC_LOOKS, SWATCH_HEX, FUR_HEX, fur_hex
@@ -68,7 +69,32 @@ def _head_sockets(head: "bpy.types.Object", sockets: Dict[str, Tuple[float, floa
 def build_body(collection, seed: int, tints: Optional[Dict[str, RGBA]] = None, tint_key: str = "") -> Tuple["bpy.types.Object", "bpy.types.Object", Dict[str, "bpy.types.Object"]]:
     arm = rig.build_armature(collection)
     sockets = rig.socket_empties(arm, collection)
-    body = charmesh.build_object(body_shapes(), collection, _rng("body", "body", seed), name="body", skinned=True, tints=tints, tint_key=tint_key)
+    cage = body_cage()
+    mesh = bpy.data.meshes.new("body")
+    mesh.from_pydata(cage.vertices, [], cage.faces)
+    body = bpy.data.objects.new("body", mesh)
+    collection.objects.link(body)
+    for slot in ch.BODY_SLOTS:
+        mesh.materials.append(charmesh.tinted_material(slot, (tints or {}).get(slot), tint_key))
+    for poly, slot in zip(mesh.polygons, cage.slots):
+        poly.material_index = ch.BODY_SLOTS.index(slot)
+        poly.use_smooth = True
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(mesh)
+    bm.free()
+    colors = mesh.color_attributes.new(name=materials.COLOR_ATTRIBUTE, type='FLOAT_COLOR', domain='POINT')
+    for color in colors.data:
+        color.color = (1, 1, 1, 1)
+    for bone in dict.fromkeys(cage.bones):
+        group = body.vertex_groups.new(name=bone)
+        group.add([i for i, name in enumerate(cage.bones) if name == bone], 1, 'REPLACE')
+    # Subdivide before rigging: interpolate bone weights across each joint as well as geometry.
+    subdiv = body.modifiers.new('Smooth joints', 'SUBSURF')
+    subdiv.levels = subdiv.render_levels = 1
+    with bpy.context.temp_override(object=body, active_object=body):
+        bpy.ops.object.modifier_apply(modifier=subdiv.name)
     rig.skin(body, arm)
     return arm, body, sockets
 

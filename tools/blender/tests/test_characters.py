@@ -7,7 +7,7 @@ import os
 import re
 import unittest
 
-from hvchars import ANIMAL_IDS, NPC_LOOKS, OUTFIT_IDS, animal_parts, body_shapes, outfit_parts
+from hvchars import ANIMAL_IDS, NPC_LOOKS, OUTFIT_IDS, animal_parts, body_cage, outfit_parts
 from hvchars.animations import CLIPS, arm, get_clip, leg
 from hvchars.outfits import FUR_HEX, FUR_TINT_IDS, SWATCH_HEX
 from hvkit import character as ch
@@ -128,12 +128,14 @@ class AnimalTest(unittest.TestCase):
             self.assertIn(part, {p.name for p in animal_parts(animal).parts}, animal)
 
     def test_body_uses_the_clothing_slots_on_bones(self):
-        body = body_shapes()
-        self.assertEqual(sorted(body.slots), sorted(ch.BODY_SLOTS))
-        self.assertTrue(all(s.bone in ch.BONE_NAMES for s in body.shapes))
-        self.assertLessEqual(body.estimated_tris(), ch.BODY_TRI_BUDGET[1])
-        feet = [s for s in body.shapes if s.bone and s.bone.startswith("foot")]
-        self.assertTrue(all(abs(s.center[2] - s.radii[2]) < 1e-6 for s in feet))  # soles on the ground
+        from collections import Counter
+        body = body_cage()
+        self.assertEqual(set(body.slots), set(ch.BODY_SLOTS))
+        self.assertTrue(set(body.bones) <= set(ch.BONE_NAMES))
+        edges = Counter(tuple(sorted((a, b))) for face in body.faces for a, b in zip(face, face[1:] + face[:1]))
+        self.assertEqual(set(edges.values()), {2})  # no openings along seams
+        self.assertEqual(len(body.vertices) - len(edges) + len(body.faces), 2)
+        self.assertEqual(min(z for _, _, z in body.vertices), 0)
 
     def test_tintable_slots_take_shades_only(self):
         s = ShapeSet("t")

@@ -5,5 +5,5 @@ is ``hvkit.blender.characters``.
 
 from .animals import ANIMALS, ANIMAL_IDS, animal_parts  # noqa: F401
 from .animations import CLIPS  # noqa: F401
-from .body import body_shapes  # noqa: F401
+from .body import body_cage  # noqa: F401
 from .outfits import NPC_LOOKS, OUTFITS, OUTFIT_IDS, outfit_parts  # noqa: F401
