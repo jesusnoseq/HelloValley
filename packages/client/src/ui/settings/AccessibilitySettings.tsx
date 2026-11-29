@@ -3,13 +3,13 @@ import { useI18n } from "../../i18n/I18nProvider";
 import type { MessageKey } from "../../i18n/i18n";
 import { DEFAULT_KEYMAP, GAME_ACTIONS, type GameAction } from "../../input/keymap";
 import { keyName } from "../../settings/keyNames";
-import { MOTION_PREFS, QUALITY_LEVELS, reducesMotion, renderOptions, TEXT_SIZE_IDS } from "../../settings/playerSettings";
+import { MOTION_PREFS, QUALITY_LEVELS, TEXT_SIZE_IDS } from "../../settings/playerSettings";
 import { rebindAction, updateSettings, useSettings } from "../../settings/settingsStore";
 
 /**
  * Accessibility, graphics and key settings (build plan M37), saved per player on this device
  * (settings/settingsStore). Text size scales the HUD and panels; the colour-blind set swaps the UI
- * accents; reduced motion follows the system unless forced, and turns off tilt-shift, camera easing
+ * accents; reduced motion follows the system unless forced, and turns off camera easing
  * and UI animations; captions cannot be turned off (every voice line is shown as text); keys are
  * remapped by pressing the new key.
  */
@@ -23,7 +23,6 @@ export function AccessibilitySettings() {
   const { t } = useI18n();
   const settings = useSettings((s) => s.settings);
   const system = useSettings((s) => s.systemReducedMotion);
-  const render = renderOptions(settings, system);
   return (
     <>
       <fieldset style={fieldset}>
@@ -72,21 +71,6 @@ export function AccessibilitySettings() {
             <span>{t(`settings.quality.${id}`)}</span>
           </label>
         ))}
-        <label style={row}>
-          <input
-            type="checkbox"
-            checked={render.tiltShift}
-            disabled={settings.quality === "low" || reducesMotion(settings, system)}
-            aria-describedby={render.tiltShift || !settings.tiltShift ? undefined : "hv-tiltshift-off"}
-            onChange={(e) => updateSettings({ tiltShift: e.currentTarget.checked })}
-          />
-          <span>{t("settings.tiltShift")}</span>
-        </label>
-        {settings.quality === "low" || reducesMotion(settings, system) ? (
-          <p id="hv-tiltshift-off" style={hint}>
-            {t("settings.tiltShift.off")}
-          </p>
-        ) : null}
       </fieldset>
 
       <KeySettings />

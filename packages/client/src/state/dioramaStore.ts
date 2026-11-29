@@ -19,9 +19,7 @@ export interface DioramaState {
   worldTime: number;
   /** Multiplier on the real 40-minute day for the local clock; 0 pauses it (dev tools). */
   timeScale: number;
-  /** Optional tilt-shift depth of field (Settings: on unless quality is low or motion is reduced, M37). */
-  tiltShift: boolean;
-  /** All post-processing (AO, bloom, tilt-shift); off is the low-end fallback. */
+  /** All post-processing (AO, bloom, tone mapping); off is the low-end fallback. */
   effects: boolean;
   /**
    * Town style the kits render in. Switching it swaps the kit under every building without
@@ -40,7 +38,6 @@ export interface DioramaState {
   zoom: (direction: number) => void;
   setWorldTime: (t: number) => void;
   setTimeScale: (scale: number) => void;
-  setTiltShift: (on: boolean) => void;
   setEffects: (on: boolean) => void;
   setStyle: (style: StyleId) => void;
   /** Pin a weather (turns the schedule off); null goes back to the schedule. */
@@ -56,7 +53,6 @@ export function createDioramaStore(initial: Partial<Pick<DioramaState, "worldTim
     zoomLevel: DEFAULT_ZOOM_LEVEL,
     worldTime: wrapWorldTime(initial.worldTime ?? INITIAL_WORLD_TIME),
     timeScale: initial.timeScale ?? 1,
-    tiltShift: true,
     effects: true,
     style: "european",
     weather: "sun",
@@ -65,7 +61,6 @@ export function createDioramaStore(initial: Partial<Pick<DioramaState, "worldTim
     zoom: (direction) => set((s) => ({ zoomLevel: stepZoomLevel(s.zoomLevel, direction) })),
     setWorldTime: (t) => set({ worldTime: wrapWorldTime(t) }),
     setTimeScale: (scale) => set({ timeScale: Math.max(0, scale) }),
-    setTiltShift: (on) => set({ tiltShift: on }),
     setEffects: (on) => set({ effects: on }),
     setStyle: (style) => set({ style }),
     setWeather: (weather) => set(weather === null ? { weatherAuto: true } : { weather, weatherAuto: false }),

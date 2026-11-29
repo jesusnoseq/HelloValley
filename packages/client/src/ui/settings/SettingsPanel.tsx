@@ -52,7 +52,7 @@ function styleSwitcherFor(uid: string): StyleSwitcher {
  * swaps it in place and saves it to the profile. M35 adds the volume sliders (music, voices,
  * effects and ambience), saved per player on this device (audio/volumeStore). M37 adds
  * accessibility (text size, colour-blind-safe accents, reduced motion, the mic button; captions are
- * always on), graphics quality and tilt-shift, and remappable keys (ui/settings/AccessibilitySettings).
+ * always on), graphics quality, and remappable keys (ui/settings/AccessibilitySettings).
  * Focus moves into the panel when it opens and back to the button that opened it when it closes.
  * Not done: the target-language switcher (needs `POST /api/langs`; no milestone owns it).
  */

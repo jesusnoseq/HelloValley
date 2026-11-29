@@ -11,3 +11,4 @@ __pycache__/
 # Service account keys (docs/deploy.md): never commit them.
 *-key.json
 *service-account*.json
+/packages/server/hellovalley-app-10a072760b1f.json

@@ -10,8 +10,8 @@ Usage: replace `{{…}}`. Always append the **style anchor** and the **negative 
 ```text
 cozy isometric 3D miniature diorama, stylized low-to-medium-poly geometry, detailed modular
 architecture, pastel colour palette, soft ambient occlusion, warm golden-hour lighting, lush rounded
-vegetation, toy-like proportions, subtle hand-painted textures, tilt-shift miniature feel, clean
-readable silhouettes, game art, high detail
+vegetation, toy-like proportions, subtle hand-painted textures, clean readable silhouettes, game
+art, high detail
 ```
 
 **Negative prompt:**

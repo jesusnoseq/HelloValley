@@ -15,10 +15,9 @@ export interface DrawItem {
 }
 
 /**
- * Draws of the DioramaEffects stack (scene/DioramaEffects.tsx: N8AO at half resolution, mipmap
- * bloom, tilt-shift, tone mapping), measured in M12 with the town overview in headless Chrome:
- * 123 calls with effects, 88 without (which matches main + shadow here exactly), so 35, plus one
- * spare.
+ * Conservative upper bound for the DioramaEffects stack. The M12 town overview in headless
+ * Chrome measured 123 calls with effects and 88 without, so 35 plus one spare. The effect stack
+ * has since been simplified.
  */
 export const POST_PROCESSING_DRAWS = 36;
 

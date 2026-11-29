@@ -11,8 +11,8 @@ import { actionForKey, DEFAULT_KEYMAP, GAME_ACTIONS, isReservedKey, keyLabel, ma
 import { runHeld, screenDirection } from "../scene/playerMath";
 import { dioramaStore } from "../state/dioramaStore";
 import { LOADING_TIPS, TIP_LANGS, tipFor, tipLangFor } from "../ui/loading/tips";
-import { DEFAULT_SETTINGS, parsePlayerSettings, reducesMotion, renderOptions } from "./playerSettings";
-import { applySettings, createSettingsStore, LAST_SETTINGS_KEY, loadSettingsFor, readSettings, rebindAction, settingsKey, settingsStore, updateSettings } from "./settingsStore";
+import { DEFAULT_SETTINGS, parsePlayerSettings, reducesMotion } from "./playerSettings";
+import { applySettings, cameraEasing, createSettingsStore, LAST_SETTINGS_KEY, loadSettingsFor, readSettings, rebindAction, settingsKey, settingsStore, updateSettings } from "./settingsStore";
 
 describe("keymap", () => {
   it("binds every action to its own key by default (GDD §10)", () => {
@@ -68,7 +68,7 @@ describe("keymap", () => {
 describe("player settings", () => {
   it("parses saved settings with defaults for anything missing or malformed", () => {
     expect(parsePlayerSettings(undefined)).toEqual(DEFAULT_SETTINGS);
-    expect(parsePlayerSettings({ textSize: "huge", accents: "colorblind", motion: "reduce", tiltShift: "yes", quality: "low", micButton: false })).toEqual({
+    expect(parsePlayerSettings({ textSize: "huge", accents: "colorblind", motion: "reduce", tiltShift: true, quality: "low", micButton: false })).toEqual({
       ...DEFAULT_SETTINGS,
       accents: "colorblind",
       motion: "reduce",
@@ -77,13 +77,10 @@ describe("player settings", () => {
     });
   });
 
-  it("reduces motion from the system unless forced, and then drops tilt-shift and camera easing", () => {
+  it("reduces motion from the system unless forced", () => {
     expect(reducesMotion({ motion: "system" }, true)).toBe(true);
     expect(reducesMotion({ motion: "full" }, true)).toBe(false);
     expect(reducesMotion({ motion: "reduce" }, false)).toBe(true);
-    expect(renderOptions(DEFAULT_SETTINGS, false)).toEqual({ effects: true, tiltShift: true, cameraEasing: true });
-    expect(renderOptions(DEFAULT_SETTINGS, true)).toEqual({ effects: true, tiltShift: false, cameraEasing: false });
-    expect(renderOptions({ ...DEFAULT_SETTINGS, quality: "low" }, false)).toEqual({ effects: false, tiltShift: false, cameraEasing: true });
   });
 });
 
@@ -95,14 +92,15 @@ describe("settings store", () => {
 
   it("saves per player and as the device default, and applies to the document and renderer", () => {
     loadSettingsFor("u1");
-    updateSettings({ textSize: "larger", accents: "colorblind", motion: "reduce" });
+    updateSettings({ textSize: "larger", accents: "colorblind", motion: "reduce", quality: "low" });
     expect(readSettings(settingsKey("u1")).textSize).toBe("larger");
     expect(readSettings(LAST_SETTINGS_KEY).accents).toBe("colorblind");
     expect(document.documentElement.dataset.hvTextSize).toBe("larger");
     expect(document.documentElement.style.getPropertyValue("--hv-text-scale")).toBe("1.3");
     expect(document.documentElement.dataset.hvAccents).toBe("colorblind");
     expect(document.documentElement.dataset.hvReducedMotion).toBe("");
-    expect(dioramaStore.getState().tiltShift).toBe(false);
+    expect(cameraEasing()).toBe(false);
+    expect(dioramaStore.getState().effects).toBe(false);
     // Another player on the same device starts from their own saved settings.
     loadSettingsFor("u2");
     expect(settingsStore.getState().settings.textSize).toBe("normal");
@@ -110,7 +108,7 @@ describe("settings store", () => {
     expect(settingsStore.getState().settings.motion).toBe("reduce");
     updateSettings({ motion: "full", quality: "high" });
     expect(document.documentElement.dataset.hvReducedMotion).toBeUndefined();
-    expect(dioramaStore.getState().tiltShift).toBe(true);
+    expect(cameraEasing()).toBe(true);
     expect(dioramaStore.getState().effects).toBe(true);
   });
 

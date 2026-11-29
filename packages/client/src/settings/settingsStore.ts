@@ -2,7 +2,7 @@ import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { type GameAction, matchesAction, rebindKey, type RebindResult } from "../input/keymap";
 import { dioramaStore } from "../state/dioramaStore";
-import { DEFAULT_SETTINGS, parsePlayerSettings, type PlayerSettings, reducesMotion, renderOptions, TEXT_SIZES } from "./playerSettings";
+import { DEFAULT_SETTINGS, parsePlayerSettings, type PlayerSettings, reducesMotion, TEXT_SIZES } from "./playerSettings";
 
 /**
  * The player's accessibility and display settings (build plan M37). Saved per player in this
@@ -11,8 +11,8 @@ import { DEFAULT_SETTINGS, parsePlayerSettings, type PlayerSettings, reducesMoti
  * Every storage access is wrapped: private mode or blocked storage keeps the defaults.
  *
  * Applying them sets attributes on <html> that the global stylesheet (ui/theme.css) reads (text
- * size, accent palette, reduced motion) and the renderer flags in the diorama store
- * (post-processing, tilt-shift); the camera reads `cameraEasing` every frame.
+ * size, accent palette, reduced motion) and the post-processing flag in the diorama store;
+ * the camera reads `cameraEasing` every frame.
  */
 
 export interface SettingsState {
@@ -80,10 +80,9 @@ export function applySettings(state: SettingsState = settingsStore.getState()): 
     if (reduced) root.dataset.hvReducedMotion = "";
     else delete root.dataset.hvReducedMotion;
   }
-  const render = renderOptions(settings, state.systemReducedMotion);
+  const effects = settings.quality === "high";
   const diorama = dioramaStore.getState();
-  if (diorama.effects !== render.effects) diorama.setEffects(render.effects);
-  if (diorama.tiltShift !== render.tiltShift) diorama.setTiltShift(render.tiltShift);
+  if (diorama.effects !== effects) diorama.setEffects(effects);
 }
 
 /** Switch to a player's saved settings (sign-in), or back to the device default (null). */

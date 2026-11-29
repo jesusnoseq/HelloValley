@@ -118,9 +118,9 @@ packages/client/src/
 | NPC dialogue turns, seeded text | `gemini-3.8-flash` | Runs from a server prompt template (cloud only) |
 | Cloud fallback for small tasks | `gemini-3.5-flash-lite` | Also the AI Logic default for hybrid `inCloudParams` |
 | On-device | Gemini Nano (Chrome 139+) | Single-turn prompts only, no tools, no templates |
-| TTS | `gemini-3.1-flash-tts-preview` | The TTS model listed for AI Logic. Returns raw PCM (24 kHz, mono, 16-bit) |
+| TTS | `gemini-3.8-flash-tts` | Returns WAV (24 kHz, mono, 16-bit PCM) for unary requests |
 
-Model IDs live in one place (`shared/src/ai/models.ts`), and templates name their model in their frontmatter. The NPC doc mentions `gemini-3.8-flash-lite-tts`, which is not in the AI Logic model list. Check that the voices and inline tags in [NPC doc § Voice](hellovalley-village-npcs.md#voice-and-speaking-tone-tts) work with the TTS model above before relying on them.
+Model IDs live in one place (`shared/src/ai/models.ts`), and templates name their model in their frontmatter. Check that the voices and inline tags in [NPC doc § Voice](hellovalley-village-npcs.md#voice-and-speaking-tone-tts) work with the TTS model above before relying on them.
 
 ### 5.2 Routing
 
@@ -322,5 +322,5 @@ These replace the parts of GDD §9.1–9.2, §8.2, §9.4 and the build plan (M01
 
 - Does the template chat API support streaming on the web? (Affects first-text latency, GDD §9.5.)
 - Server prompt templates are in Preview, with no SLA. Fallback plan: inline prompts in the client, which exposes the prompts but keeps the same server validation.
-- TTS voice and tag behaviour on `gemini-3.1-flash-tts-preview` compared with the voices chosen in the NPC doc.
+- TTS voice and tag behaviour on `gemini-3.8-flash-tts` compared with the voices chosen in the NPC doc.
 - Fly region versus Firestore location: pick them together.

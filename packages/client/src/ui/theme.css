@@ -3,8 +3,7 @@
  * (settings/settingsStore.ts) sets on <html>:
  * - data-hv-accents="colorblind": a colour-blind-safe accent set (Okabe–Ito);
  * - --hv-text-scale: the text size, applied to the HUD layer (.hv-ui) with CSS zoom;
- * - data-hv-reduced-motion: no animations or transitions (the scene also drops tilt-shift and
- *   camera easing).
+ * - data-hv-reduced-motion: no animations or transitions (the scene also drops camera easing).
  */
 :root {
   --hv-ink: #3d3a44;

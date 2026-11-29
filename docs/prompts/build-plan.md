@@ -131,7 +131,7 @@ Acceptance: a contact sheet; footprints are in the manifest.
 ```text
 In packages/client, build the React Three Fiber scene (GDD §7.1): an orthographic isometric
 camera (35° pitch, 45° yaw) with 90° rotation steps and 3 zoom levels (smooth easing), a warm key
-light with soft shadows, a hemisphere fill, N8AO, light bloom and an optional tilt-shift DOF. Add a
+light with soft shadows, a hemisphere fill, N8AO and light bloom. Add a
 day/night lighting gradient driven by a `worldTime` value (0–1). Add a perf HUD (fps, draw calls,
 tris) in dev.
 Acceptance: a test scene with placeholder blocks at 60 fps on an integrated GPU; rotation and
@@ -441,7 +441,7 @@ Acceptance: the abuse test suite passes; the budget limits are visible in the se
 Profile and optimise to GDD §9.5 targets: draw calls, texture memory, lazy-load kits and fonts, an
 asset preloading screen with cozy tips in the target language. Accessibility: text size setting,
 colour-blind-safe UI accents, captions are always on, remappable keys, reduced motion (disables
-tilt-shift and camera easing).
+camera easing and UI animations).
 Acceptance: a Lighthouse/perf report and FPS captures on an integrated GPU are committed to docs/perf.md.
 ```
 

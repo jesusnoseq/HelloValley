@@ -287,7 +287,7 @@ Every interactable object has a `labelKey`. Hovering shows the target-language w
 
 > Cozy isometric 3D miniature diorama, stylized low-to-medium-poly geometry, detailed modular architecture, pastel colour palette, soft ambient occlusion, warm lighting, lush rounded vegetation, toy-like proportions, subtle hand-painted textures.
 
-- **Camera**: orthographic isometric (about 35° pitch, 45° yaw). Rotate in 90° steps (Q/E), zoom with the scroll wheel (3 levels), and a slight tilt-shift DOF for the miniature feel.
+- **Camera**: orthographic isometric (about 35° pitch, 45° yaw). Rotate in 90° steps (Q/E), and zoom with the scroll wheel (3 levels). Keep the scene in focus across the view.
 - **Lighting**: a warm key directional light with soft shadows (PCSS or soft shadow maps), cool sky hemisphere fill, screen-space AO (N8AO) and a gentle bloom on lamps.
 - **Materials**: vertex colours plus small tiling hand-painted texture atlases (one per style), and a slight rim light. No PBR realism.
 - **Vegetation**: rounded "cloud" canopies made from clustered blobs, instanced, with wind sway in the vertex shader.
@@ -371,7 +371,7 @@ The LLM proposes and the server decides. The full JSON schema is in [prompts/npc
 
 | Layer | Choice |
 |---|---|
-| Client | React 19 + Vite, React Three Fiber + drei, postprocessing (N8AO, bloom, tilt-shift), Zustand for UI state, `colyseus.js` |
+| Client | React 19 + Vite, React Three Fiber + drei, postprocessing (N8AO, bloom, tone mapping), Zustand for UI state, `colyseus.js` |
 | Shared | Headless TS: protocol types, schemas (zod), game rules (prices, recipes, items), SRS, style mapping, difficulty math |
 | Server | New workspace `packages/server`: Colyseus (authoritative `TownRoom`, `ApartmentRoom`), Gemini API (dialogue + TTS), Firebase Admin. Hosted on Cloud Run (WebSockets) |
 | Firebase | Auth (Google), Firestore, Cloud Storage (TTS clips, generated assets), Hosting (client), **AI Logic** (client hybrid inference), App Check |

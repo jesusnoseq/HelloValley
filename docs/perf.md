@@ -127,8 +127,8 @@ Settings (per player, on this device):
 - **Colour-blind-safe accents**: an Okabe–Ito set (blue for success, vermillion for warnings,
   reddish purple for hearts, a sky-blue fishing zone, orange bobber) via CSS tokens
   (`ui/theme.css`); the reel hint no longer says "green zone" (WCAG 1.3.3, 1.4.1).
-- **Reduced motion**: follows `prefers-reduced-motion` unless forced on or off; turns off the
-  tilt-shift blur, camera easing (rotation, zoom and follow cut instead of gliding) and UI
+- **Reduced motion**: follows `prefers-reduced-motion` unless forced on or off; turns off
+  camera easing (rotation, zoom and follow cut instead of gliding) and UI
   animations and transitions (WCAG 2.3.3).
 - **Captions always on**: every voice line (TTS) is also shown as text in the speech bubble; there
   is no way to hide them. The microphone button can be turned off.
@@ -136,7 +136,7 @@ Settings (per player, on this device):
   requests, cast/eat, turn furniture); a key already in use swaps. Esc, the arrows (always walk),
   the digits (emotes) and F1–F12 stay fixed. Hints ("Pick up (F)") and `aria-keyshortcuts`
   follow the binding.
-- **Graphics**: quality High / Low (Low turns post-processing off) and the tilt-shift toggle.
+- **Graphics**: quality High / Low (Low turns post-processing off).
 
 Fixes from the audit: a global `:focus-visible` outline (2.4.7, 2.4.11); 24 × 24 px minimum
 button targets in the HUD (2.5.8); focus moves into Settings and back to its button (2.4.3);

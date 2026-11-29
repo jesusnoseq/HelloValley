@@ -17,5 +17,9 @@ packages/client/test
 **/*.test.ts
 **/.env
 **/.env.*
+# Service account keys must stay out of the build context.
+**/*-key.json
+**/*service-account*.json
+packages/server/hellovalley-app-10a072760b1f.json
 *.log
 **/__pycache__

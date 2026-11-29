@@ -11,7 +11,7 @@ import { MODEL_IDS } from "./models";
  * and the cache key that both the client and the admin seeding tool hash.
  */
 
-/** Gemini TTS output: raw 16-bit little-endian mono PCM at 24 kHz (architecture §5.1). */
+/** Gemini TTS output: 16-bit little-endian mono PCM at 24 kHz (architecture §5.1). */
 export const TTS_SAMPLE_RATE = 24_000;
 /** The 🐢 button replays at this rate on the client, with no new generation (architecture §5.4). */
 export const TTS_SLOW_RATE = 0.75;
@@ -54,22 +54,18 @@ export function ttsStyle(npcId: string, level: Level, emotion?: NpcEmotion): str
   return isSlowPaceLevel(level) ? `${style}${TTS_PACE_HINT}` : style;
 }
 
-/**
- * The NPC doc's inline tags in the form Gemini 3.x TTS models read (square-bracket audio tags,
- * in English whatever the line's language). Unknown angle-bracket tags are dropped.
- */
-export const TTS_TAG_MAP: Record<string, string> = {
-  "<laugh>": "[laughs]",
-  "<sigh>": "[sighs]",
-  "<cough>": "[coughs]",
-  "<breath>": "[breathes in]",
-  "<short pause>": "[short pause]",
-};
+/** The NPC doc's vocal tags, plus aliases for older transcripts. Keep them in English. */
+const VOCAL_TAGS = new Set(["laugh", "sigh", "cough", "breath", "short pause", "whispers"]);
+const LEGACY_TAGS = new Map([
+  ["laughs", "laugh"],
+  ["sighs", "sigh"],
+  ["coughs", "cough"],
+  ["breathes in", "breath"],
+]);
 
 const ANGLE_TAG = /<[^<>]{1,30}>/g;
 const SQUARE_TAG = /\[[^[\]]{0,40}\]/g;
-/** A square-bracket audio tag the transcript may keep: short English words. */
-const AUDIO_TAG = /^\[[a-z][a-z' -]{0,29}\]$/i;
+const INLINE_TAG = new RegExp(`${ANGLE_TAG.source}|${SQUARE_TAG.source}`, "g");
 
 /** The text with every inline tag removed (what a reader sees). */
 export function stripTtsTags(text: string): string {
@@ -80,7 +76,7 @@ const comparable = (s: string) => stripTtsTags(s).normalize("NFC").replace(/[\s\
 
 /**
  * The transcript sent to TTS (npc-runtime.md §10: `line.ttsTags || line.text`). Inline tags are
- * kept in it (converted to bracket tags); anything else in brackets is dropped. The tagged
+ * kept in angle brackets for Gemini 3.8 TTS; unknown tags are dropped. The tagged
  * version is used only when, without its tags, it says exactly what the bubble shows: a model
  * that rewrote the line in `ttsTags` must not make the audio differ from the text.
  */
@@ -89,16 +85,12 @@ export function ttsTranscript(text: string, ttsTags?: string): string {
   if (!ttsTags) return plain;
   let tags = 0;
   const tagged = ttsTags
-    .replace(ANGLE_TAG, (tag) => {
-      const mapped = TTS_TAG_MAP[tag.toLowerCase().replace(/\s+/g, " ")];
-      if (mapped) tags++;
-      return mapped ?? " ";
-    })
-    .replace(SQUARE_TAG, (tag) => {
-      if (Object.values(TTS_TAG_MAP).includes(tag)) return tag;
-      if (!AUDIO_TAG.test(tag)) return " ";
+    .replace(INLINE_TAG, (tag) => {
+      const name = tag.slice(1, -1).toLowerCase().trim().replace(/\s+/g, " ");
+      const vocalTag = LEGACY_TAGS.get(name) ?? name;
+      if (!VOCAL_TAGS.has(vocalTag)) return " ";
       tags++;
-      return tag;
+      return `<${vocalTag}>`;
     })
     .replace(/[ \t]+/g, " ")
     .trim();

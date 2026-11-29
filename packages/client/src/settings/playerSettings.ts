@@ -26,8 +26,6 @@ export interface PlayerSettings {
   textSize: TextSize;
   accents: AccentPalette;
   motion: MotionPref;
-  /** Tilt-shift blur (the miniature look); always off with reduced motion. */
-  tiltShift: boolean;
   quality: Quality;
   /** Show the microphone button in conversations (speech input, M22). */
   micButton: boolean;
@@ -38,7 +36,6 @@ export const DEFAULT_SETTINGS: PlayerSettings = {
   textSize: "normal",
   accents: "cozy",
   motion: "system",
-  tiltShift: true,
   quality: "high",
   micButton: true,
   keymap: DEFAULT_KEYMAP,
@@ -55,7 +52,6 @@ export function parsePlayerSettings(raw: unknown): PlayerSettings {
     textSize: oneOf(TEXT_SIZE_IDS, r.textSize, DEFAULT_SETTINGS.textSize),
     accents: oneOf(ACCENT_PALETTES, r.accents, DEFAULT_SETTINGS.accents),
     motion: oneOf(MOTION_PREFS, r.motion, DEFAULT_SETTINGS.motion),
-    tiltShift: typeof r.tiltShift === "boolean" ? r.tiltShift : DEFAULT_SETTINGS.tiltShift,
     quality: oneOf(QUALITY_LEVELS, r.quality, DEFAULT_SETTINGS.quality),
     micButton: typeof r.micButton === "boolean" ? r.micButton : DEFAULT_SETTINGS.micButton,
     keymap: parseKeymap(r.keymap),
@@ -65,11 +61,4 @@ export function parsePlayerSettings(raw: unknown): PlayerSettings {
 /** Whether motion is reduced, given the system's `prefers-reduced-motion`. */
 export function reducesMotion(settings: Pick<PlayerSettings, "motion">, systemPrefersReduced: boolean): boolean {
   return settings.motion === "reduce" || (settings.motion === "system" && systemPrefersReduced);
-}
-
-/** What the renderer does with the settings: tilt-shift needs full motion and high quality. */
-export function renderOptions(settings: PlayerSettings, systemPrefersReduced: boolean): { effects: boolean; tiltShift: boolean; cameraEasing: boolean } {
-  const reduced = reducesMotion(settings, systemPrefersReduced);
-  const effects = settings.quality === "high";
-  return { effects, tiltShift: effects && settings.tiltShift && !reduced, cameraEasing: !reduced };
 }

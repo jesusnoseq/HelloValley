@@ -22,7 +22,7 @@ const SPEEDS = [0, 1, 20, 120] as const;
 
 /**
  * Optional query parameters for repeatable views (screenshots, perf comparisons):
- * `?t=0.875&speed=0&step=1&zoom=0&fx=0&tilt=0`.
+ * `?t=0.875&speed=0&step=1&zoom=0&fx=0`.
  */
 function applyQuery(search: string) {
   const q = new URLSearchParams(search);
@@ -39,7 +39,6 @@ function applyQuery(search: string) {
     dioramaStore.setState({ zoomLevel: Math.min(ZOOM_LEVELS.length - 1, Math.max(0, Math.round(zoom))) });
   }
   if (q.get("fx") === "0") s.setEffects(false);
-  if (q.get("tilt") === "0") s.setTiltShift(false);
 }
 applyQuery(window.location.search);
 
@@ -51,9 +50,8 @@ export function DioramaSandbox() {
   const worldTime = useDiorama((s) => s.worldTime);
   const timeScale = useDiorama((s) => s.timeScale);
   const zoomLevel = useDiorama((s) => s.zoomLevel);
-  const tiltShift = useDiorama((s) => s.tiltShift);
   const effects = useDiorama((s) => s.effects);
-  const { rotate, zoom, setWorldTime, setTimeScale, setTiltShift, setEffects } = dioramaStore.getState();
+  const { rotate, zoom, setWorldTime, setTimeScale, setEffects } = dioramaStore.getState();
 
   return (
     <DioramaView>
@@ -98,15 +96,6 @@ export function DioramaSandbox() {
         </label>
         <label>
           <input type="checkbox" checked={effects} onChange={(e) => setEffects(e.target.checked)} /> post-processing
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={tiltShift}
-            disabled={!effects}
-            onChange={(e) => setTiltShift(e.target.checked)}
-          />{" "}
-          tilt-shift
         </label>
       </div>
     </DioramaView>
