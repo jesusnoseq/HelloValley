@@ -1,5 +1,17 @@
 import { type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useRef, useState } from "react";
-import { type InputMethod, isRecipeId, type NpcId, parseQuestId, PLAYER_TEXT_MAX_LENGTH, requestedSuggestions, type ScriptCode, type SuggestedReply } from "@hellovalley/shared";
+import {
+  type InputMethod,
+  isRecipeId,
+  type NpcContextMessage,
+  type NpcId,
+  parseQuestId,
+  PLAYER_TEXT_MAX_LENGTH,
+  requestedSuggestions,
+  type ScriptCode,
+  type ScriptMode,
+  type SuggestedReply,
+  type TokenizedLine,
+} from "@hellovalley/shared";
 import type { TtsSpeaker } from "../../ai/tts";
 import { useLabelMap } from "../../labels/labelStore";
 import { languageDisplayName } from "../../i18n/i18n";
@@ -8,7 +20,9 @@ import type { MessageKey } from "../../i18n/messages.en";
 import { type Card, type ConversationNotice, type ConversationState, type LogEntry, useConversation } from "../../state/conversationStore";
 import { RecipeCard } from "../food/RecipeCard";
 import { useSettings } from "../../settings/settingsStore";
-import { SpeechBubble } from "../speech/SpeechBubble";
+import { MicIcon, SendIcon } from "../icons";
+import { type LangInfo, ScriptToggle, SpeechLine, useLineScript } from "../speech/SpeechBubble";
+import { emitSaveWord } from "../speech/wordEvents";
 import { VoiceControls } from "../speech/VoiceControls";
 import type { VoicePlayer } from "../speech/voicePlayer";
 import type { ConversationController } from "./controller";
@@ -40,10 +54,11 @@ function findLast<T>(list: readonly T[], test: (item: T) => boolean): T | undefi
 
 /**
  * The conversation panel (build plan M23, GDD §6.2, §8.1). A non-modal dialog at the bottom of
- * the screen: the NPC's speech bubble (M19: word glosses, translation, script toggle) with its
- * voice (M22: replay, 0.75×), the full log, cards for what the server accepted (trades wait for
- * Buy / No), suggested replies by level with hover (and focus) translations, the reply box with
- * an optional mic, and the soft grammar chip before sending. The ♥ button in the header opens the
+ * the screen: a scrolling thread of the whole talk (the NPC's lines with the M19 word glosses and
+ * translation, the player's replies, and cards for what the server accepted, trades waiting for
+ * Buy / No), the newest NPC line's voice (M22: replay, 0.75×), the script toggle in the header,
+ * suggested replies by level with hover (and focus) translations, the reply box with an optional
+ * mic, and the soft grammar chip before sending. The ♥ button in the header opens the
  * NPC profile card (build plan M24: hearts, friendship band, gifts).
  *
  * Keyboard: focus starts in the reply box; Enter sends; ↑ from an empty reply box goes to the
@@ -68,6 +83,7 @@ export function ConversationPanel({ controller, tts, voice, speech, loadFont }: 
   /** The suggestion text that was put into the box (starter / hint), to tell "suggested" from "typed". */
   const filledFrom = useRef<string | null>(null);
 
+  const script = useLineScript(context?.lang ?? "en", loadFont);
   const name = npcId ? t(npcNameKey(npcId)) : "";
   const language = context ? languageDisplayName(context.lang, locale, context.lang) : "";
   const canType = phase === "open" || phase === "thinking";
@@ -135,9 +151,7 @@ export function ConversationPanel({ controller, tts, voice, speech, loadFont }: 
   };
 
   if (phase === "idle" || !npcId) return null;
-  const npcLines = state.log.flatMap((e) => (e.kind === "npc" ? [e.line] : []));
   const newest = findLast(state.log, (e) => e.kind === "npc");
-  const lastPlayer = findLast(state.log, (e) => e.kind === "player");
   // Build plan M29: the coffee's extra suggestion stays hidden until its button is pressed.
   const baseCount = context ? requestedSuggestions(context.effectiveLevel) : state.suggestions.length;
   const shownSuggestions = state.extraHint === "shown" ? state.suggestions : state.suggestions.slice(0, baseCount);
@@ -147,9 +161,21 @@ export function ConversationPanel({ controller, tts, voice, speech, loadFont }: 
   return (
     <section ref={panel} className="hv-convo" role="dialog" aria-labelledby={titleId} onKeyDown={onPanelKeyDown}>
       <header className="hv-convo__header">
-        <h2 id={titleId} className="hv-convo__title">
-          {t("convo.title", { name })}
-        </h2>
+        <span className="hv-convo__avatar" aria-hidden="true">
+          {name.slice(0, 1)}
+        </span>
+        <div className="hv-convo__who">
+          <h2 id={titleId} className="hv-convo__title">
+            {t("convo.title", { name })}
+          </h2>
+          {context ? (
+            <span className="hv-convo__lang">
+              {language} · {context.effectiveLevel}
+            </span>
+          ) : null}
+        </div>
+        {context && script.toggle ? <ScriptToggle lang={context.lang} mode={script.mode} script={script.info.script} /> : null}
+        {state.coins !== null ? <span className="hv-convo__coins">🪙 {t("convo.coins", { coins: String(state.coins) })}</span> : null}
         {context ? (
           <button
             type="button"
@@ -162,8 +188,7 @@ export function ConversationPanel({ controller, tts, voice, speech, loadFont }: 
             ♥ {formatHearts(context.hearts, locale)}
           </button>
         ) : null}
-        {state.coins !== null ? <span className="hv-convo__coins">🪙 {t("convo.coins", { coins: String(state.coins) })}</span> : null}
-        <button type="button" onClick={() => controller.end()} aria-keyshortcuts="Escape">
+        <button type="button" className="hv-convo__bye" onClick={() => controller.end()} aria-keyshortcuts="Escape">
           {t(phase === "unavailable" || phase === "ended" ? "convo.close" : "convo.goodbye")} <kbd>Esc</kbd>
         </button>
       </header>
@@ -186,38 +211,18 @@ export function ConversationPanel({ controller, tts, voice, speech, loadFont }: 
         </p>
       ) : null}
 
-      {context && npcLines.length > 0 ? (
-        <SpeechBubble
-          lines={npcLines}
-          lang={context.lang}
-          nativeLang={context.nativeLang}
-          source={`npc:${npcId}`}
-          speaker={name}
-          onTranslationShown={(line) => controller.noteTranslation(line.text ?? line.tokens.map((tok) => tok.surface).join(""))}
-          {...(loadFont ? { loadFont } : {})}
-          audio={
-            newest && newest.kind === "npc" ? (
-              <VoiceControls
-                line={{ npcId, lang: context.lang, level: context.effectiveLevel, text: newest.line.text, ...(newest.line.ttsTags ? { ttsTags: newest.line.ttsTags } : {}), ...(newest.line.emotion ? { emotion: newest.line.emotion } : {}), ...(newest.seeded ? { seeded: true } : {}) }}
-                {...(tts ? { tts } : {})}
-                {...(voice ? { player: voice } : {})}
-              />
-            ) : undefined
-          }
+      {context && (state.log.length > 0 || state.cards.length > 0 || phase === "thinking") ? (
+        <Thread
+          state={state}
+          context={context}
+          name={name}
+          info={script.info}
+          mode={script.mode}
+          controller={controller}
+          onCardDone={focusInput}
+          {...(tts ? { tts } : {})}
+          {...(voice ? { voice } : {})}
         />
-      ) : null}
-
-      {phase === "thinking" ? (
-        <p role="status" className="hv-convo__status" lang={state.streaming.length ? context?.lang : undefined}>
-          {state.streaming.length ? state.streaming.join(" ") : t("convo.thinking", { name })}
-        </p>
-      ) : null}
-
-      {lastPlayer && lastPlayer.kind === "player" && lastPlayer.correction?.better ? (
-        <p className="hv-convo__note">
-          <span>{t("convo.correction", { name, better: lastPlayer.correction.better })}</span>
-          {lastPlayer.correction.note ? <span lang={context?.nativeLang}>{lastPlayer.correction.note}</span> : null}
-        </p>
       ) : null}
 
       {newest && newest.kind === "npc" && newest.teach ? (
@@ -238,10 +243,6 @@ export function ConversationPanel({ controller, tts, voice, speech, loadFont }: 
         </p>
       ) : null}
 
-      <Cards state={state} name={name} controller={controller} onDone={focusInput} />
-
-      {state.log.length > 0 ? <ConversationLog log={state.log} name={name} lang={context?.lang} /> : null}
-
       {phase === "ended" ? (
         <p role="status" className="hv-convo__status">
           {t("convo.ended")}
@@ -251,12 +252,12 @@ export function ConversationPanel({ controller, tts, voice, speech, loadFont }: 
       {canType ? (
         <>
           {state.style === "hint" && !state.hintShown && state.suggestions.length > 0 ? (
-            <button type="button" style={{ justifySelf: "start" }} onClick={() => controller.revealHint()}>
+            <button type="button" className="hv-convo__hint" onClick={() => controller.revealHint()}>
               {t("convo.hint.show")}
             </button>
           ) : null}
           {extraWaiting && phase === "open" ? (
-            <button type="button" style={{ justifySelf: "start" }} onClick={() => controller.revealExtraHint()}>
+            <button type="button" className="hv-convo__hint" onClick={() => controller.revealExtraHint()}>
               {t("convo.hint.extra")}
             </button>
           ) : null}
@@ -289,8 +290,8 @@ export function ConversationPanel({ controller, tts, voice, speech, loadFont }: 
               onKeyDown={onInputKeyDown}
             />
             {speech?.supported && context && micButton ? <MicButton speech={speech} lang={context.lang} onText={(heard) => fill(text ? `${text} ${heard}` : heard, null, "spoken")} /> : null}
-            <button type="submit" disabled={phase !== "open" || state.check.status === "checking" || !text.trim()}>
-              {t("convo.send")}
+            <button type="submit" className="hv-convo__send" aria-label={t("convo.send")} title={t("convo.send")} disabled={phase !== "open" || state.check.status === "checking" || !text.trim()}>
+              <SendIcon />
             </button>
           </form>
           {state.check.status === "checking" ? (
@@ -301,6 +302,117 @@ export function ConversationPanel({ controller, tts, voice, speech, loadFont }: 
         </>
       ) : null}
     </section>
+  );
+}
+
+interface ThreadProps {
+  state: ConversationState;
+  context: NpcContextMessage;
+  name: string;
+  info: LangInfo;
+  mode: ScriptMode;
+  controller: ConversationController;
+  tts?: TtsSpeaker;
+  voice?: VoicePlayer;
+  onCardDone: () => void;
+}
+
+type ThreadItem = { kind: "log"; entry: LogEntry } | { kind: "card"; card: Card };
+
+const itemId = (item: ThreadItem) => (item.kind === "log" ? item.entry.id : item.card.id);
+
+/**
+ * The conversation as a thread (build plan M23, GDD §6.1–6.2): the NPC's lines on the left (the
+ * M19 line pieces: word glosses, saving, translation), the player's on the right, and the cards
+ * the server accepted where they happened (log entries and cards share one id counter). The
+ * newest NPC line carries its voice controls (M22). The thread scrolls, so the panel keeps its
+ * size however long the talk gets, and it follows new lines to the bottom.
+ */
+function Thread({ state, context, name, info, mode, controller, tts, voice, onCardDone }: ThreadProps) {
+  const { t } = useI18n();
+  const list = useRef<HTMLOListElement>(null);
+  const { log, cards, phase, streaming } = state;
+  const newest = findLast(log, (e) => e.kind === "npc");
+  const items: ThreadItem[] = [...log.map((entry) => ({ kind: "log" as const, entry })), ...cards.map((card) => ({ kind: "card" as const, card }))].sort((a, b) => itemId(a) - itemId(b));
+  const thinking = phase === "thinking";
+
+  useEffect(() => {
+    const el = list.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [log.length, cards.length, thinking, streaming.length]);
+
+  const source = `npc:${context.npcId}`;
+  const noteTranslation = (line: TokenizedLine) => controller.noteTranslation(line.text ?? line.tokens.map((tok) => tok.surface).join(""));
+
+  return (
+    <ol ref={list} className="hv-convo__thread" data-script-mode={mode}>
+      {items.map((item) => {
+        if (item.kind === "card") {
+          return (
+            <li key={`c${item.card.id}`} className="hv-msg hv-msg--card">
+              <CardView card={item.card} name={name} coins={state.coins} controller={controller} onDone={onCardDone} />
+            </li>
+          );
+        }
+        const e = item.entry;
+        if (e.kind === "player") {
+          return (
+            <li key={e.id} className="hv-msg hv-msg--player">
+              <div className="hv-msg__bubble">
+                <span className="hv-visually-hidden">{t("convo.you")}: </span>
+                <span lang={e.native ? context.nativeLang : context.lang} dir="auto">
+                  {e.text}
+                </span>
+              </div>
+              {e.correction?.better ? (
+                <p className="hv-msg__note">
+                  <span>{t("convo.correction", { name, better: e.correction.better })}</span>
+                  {e.correction.note ? <span lang={context.nativeLang}>{e.correction.note}</span> : null}
+                </p>
+              ) : null}
+            </li>
+          );
+        }
+        const isNewest = e === newest;
+        return (
+          <li key={e.id} className={`hv-msg hv-msg--npc${isNewest ? " hv-msg--newest" : ""}`}>
+            <span className="hv-msg__avatar" aria-hidden="true" />
+            <div className="hv-msg__bubble">
+              <span className="hv-visually-hidden">{name}: </span>
+              <SpeechLine line={e.line} info={info} mode={mode} nativeLang={context.nativeLang} source={source} onSave={emitSaveWord} onTranslationShown={noteTranslation} />
+              {isNewest ? (
+                <div className="hv-msg__tools">
+                  <VoiceControls
+                    line={{ npcId: context.npcId, lang: context.lang, level: context.effectiveLevel, text: e.line.text, ...(e.line.ttsTags ? { ttsTags: e.line.ttsTags } : {}), ...(e.line.emotion ? { emotion: e.line.emotion } : {}), ...(e.seeded ? { seeded: true } : {}) }}
+                    {...(tts ? { tts } : {})}
+                    {...(voice ? { player: voice } : {})}
+                  />
+                </div>
+              ) : null}
+            </div>
+          </li>
+        );
+      })}
+      {thinking ? (
+        <li className="hv-msg hv-msg--npc">
+          <span className="hv-msg__avatar" aria-hidden="true" />
+          <div className="hv-msg__bubble hv-msg__bubble--thinking" role="status">
+            {streaming.length ? (
+              <span lang={context.lang}>{streaming.join(" ")}</span>
+            ) : (
+              <>
+                <span className="hv-dots" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </span>
+                <span className="hv-visually-hidden">{t("convo.thinking", { name })}</span>
+              </>
+            )}
+          </div>
+        </li>
+      ) : null}
+    </ol>
   );
 }
 
@@ -420,17 +532,6 @@ function CheckChip({ state, controller, onDone }: { state: ConversationState; co
   );
 }
 
-function Cards({ state, name, controller, onDone }: { state: ConversationState; name: string; controller: ConversationController; onDone: () => void }) {
-  if (state.cards.length === 0) return null;
-  return (
-    <div className="hv-convo__cards">
-      {state.cards.map((card) => (
-        <CardView key={card.id} card={card} name={name} coins={state.coins} controller={controller} onDone={onDone} />
-      ))}
-    </div>
-  );
-}
-
 function CardView({ card, name, coins, controller, onDone }: { card: Card; name: string; coins: number | null; controller: ConversationController; onDone: () => void }) {
   const { t, locale } = useI18n();
   const labels = useLabelMap(controller.store.getState().context?.lang ?? null);
@@ -522,32 +623,6 @@ function CardView({ card, name, coins, controller, onDone }: { card: Card; name:
   );
 }
 
-function ConversationLog({ log, name, lang }: { log: readonly LogEntry[]; name: string; lang: string | undefined }) {
-  const { t } = useI18n();
-  return (
-    <details className="hv-convo__log">
-      <summary>
-        {t("convo.log")} ({log.length})
-      </summary>
-      <ol>
-        {log.map((e) => (
-          <li key={e.id}>
-            <strong>{e.kind === "npc" ? name : t("convo.you")}:</strong>{" "}
-            {e.kind === "npc" ? (
-              <>
-                <span lang={lang}>{e.line.text}</span>
-                {e.line.translation ? <span style={{ opacity: 0.7 }}> — {e.line.translation}</span> : null}
-              </>
-            ) : (
-              <span lang={e.native ? undefined : lang}>{e.text}</span>
-            )}
-          </li>
-        ))}
-      </ol>
-    </details>
-  );
-}
-
 function MicButton({ speech, lang, onText }: { speech: SpeechInput; lang: string; onText: (text: string) => void }) {
   const { t } = useI18n();
   const [session, setSession] = useState<SpeechSession | null>(null);
@@ -577,7 +652,7 @@ function MicButton({ speech, lang, onText }: { speech: SpeechInput; lang: string
   return (
     <>
       <button type="button" className="hv-convo__mic" aria-pressed={session !== null} aria-label={t(session ? "convo.mic.stop" : "convo.mic.start")} title={t(session ? "convo.mic.stop" : "convo.mic.start")} onClick={toggle}>
-        🎤
+        <MicIcon />
       </button>
       {session ? (
         <span role="status" className="hv-visually-hidden">

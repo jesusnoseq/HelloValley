@@ -170,6 +170,10 @@ describe("conversation panel: a full shop conversation", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Buy" }));
     await waitFor(() => expect(within(card).getByRole("status").textContent).toBe("Bought! You have 45 coins."));
     expect(screen.getByText(/45 coins/, { selector: ".hv-convo__coins" })).toBeTruthy();
+    // The thread: the opener, the player's line, the answer and its trade card, in that order.
+    const thread = document.querySelector<HTMLElement>(".hv-convo__thread")!;
+    expect([...thread.children].map((li) => li.className)).toEqual(["hv-msg hv-msg--npc", "hv-msg hv-msg--player", "hv-msg hv-msg--npc hv-msg--newest", "hv-msg hv-msg--card"]);
+    expect(within(thread).getByText("¿Qué tienes hoy?").getAttribute("lang")).toBe("es");
     // A second offer, declined.
     fireEvent.click(screen.getByRole("button", { name: "¿Cuánto cuesta?" }));
     await waitFor(() => expect(ai.calls).toHaveLength(2));
@@ -250,7 +254,7 @@ describe("NPC profile card (build plan M24)", () => {
     const gifts = within(card).getByRole("group", { name: "Give a gift" });
     expect(within(gifts).queryByRole("button", { name: /Fishing rod/ })).toBeNull();
     fireEvent.click(within(gifts).getByRole("button", { name: /Butter ×2/ }));
-    await waitFor(() => expect(document.querySelector(".hv-convo__cards")?.textContent).toContain("The Baker loves the Butter! +1 ♥"));
+    await waitFor(() => expect(document.querySelector(".hv-convo__thread")?.textContent).toContain("The Baker loves the Butter! +1 ♥"));
     expect(server.sent.find((m) => m.type === ClientMessage.NpcGift)?.payload).toEqual({ conversationId: "conv-1", itemId: "butter" });
     expect(screen.getByRole("button", { name: "About the Baker: 3.25 hearts" })).toBeTruthy();
     expect(card.textContent).toContain("The Baker already got a gift today.");

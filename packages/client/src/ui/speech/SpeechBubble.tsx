@@ -24,6 +24,7 @@ import {
 } from "@hellovalley/shared";
 import { useI18n } from "../../i18n/I18nProvider";
 import type { MessageKey } from "../../i18n/messages.en";
+import { GlobeIcon } from "../icons";
 import { ensureScriptFont } from "./fontLoader";
 import { scriptModeStore, useStoredScriptMode } from "./scriptModeStore";
 import { emitSaveWord } from "./wordEvents";
@@ -53,7 +54,7 @@ export interface SpeechBubbleProps {
   onTranslationShown?: (line: TokenizedLine) => void;
 }
 
-interface LangInfo {
+export interface LangInfo {
   lang: string;
   script: ScriptCode;
   romanization: Romanization;
@@ -62,7 +63,7 @@ interface LangInfo {
   latinTag: string;
 }
 
-function langInfo(lang: string): LangInfo {
+export function langInfo(lang: string): LangInfo {
   const info = getLanguage(lang);
   const primary = lang.split("-")[0] ?? lang;
   return {
@@ -94,16 +95,7 @@ export function SpeechBubble({
   audio,
   onTranslationShown,
 }: SpeechBubbleProps) {
-  const { t } = useI18n();
-  const info = langInfo(lang);
-  const mode = effectiveScriptMode(info.romanization, useStoredScriptMode(lang));
-  const toggle = hasScriptToggle(info.romanization);
-
-  useEffect(() => {
-    void loadFont(info.script);
-    if (mode !== "native" && info.script !== "Latn") void loadFont("Latn");
-  }, [loadFont, info.script, mode]);
-
+  const { info, mode, toggle } = useLineScript(lang, loadFont);
   const first = Math.max(0, lines.length - maxLines);
   const save = (draft: SaveWordDraft) => {
     onSaveWord?.(draft);
@@ -115,17 +107,7 @@ export function SpeechBubble({
         <div className="hv-speech__header">
           {speaker ? <span className="hv-speech__speaker">{speaker}</span> : <span />}
           {audio ? <span className="hv-speech__audio">{audio}</span> : null}
-          {toggle ? (
-            <button
-              type="button"
-              className="hv-speech__toggle"
-              aria-label={t(`speech.script.${mode}` as MessageKey)}
-              title={t("speech.script.cycle")}
-              onClick={() => scriptModeStore.getState().setMode(lang, nextScriptMode(mode))}
-            >
-              {scriptModeLabel(mode, SCRIPT_FONTS[info.script].sample)}
-            </button>
-          ) : null}
+          {toggle ? <ScriptToggle lang={lang} mode={mode} script={info.script} /> : null}
         </div>
       ) : null}
       {lines.slice(first).map((line, i) => (
@@ -135,7 +117,39 @@ export function SpeechBubble({
   );
 }
 
-interface LineProps {
+/**
+ * The script of a target language and the player's script mode for it, loading the fonts the
+ * mode needs (the script's own, plus Latin when readings show). Shared by the speech bubble and
+ * the conversation thread (build plan M23).
+ */
+export function useLineScript(lang: string, loadFont: (script: ScriptCode) => Promise<void> = ensureScriptFont) {
+  const info = langInfo(lang);
+  const mode = effectiveScriptMode(info.romanization, useStoredScriptMode(lang));
+  const toggle = hasScriptToggle(info.romanization);
+  useEffect(() => {
+    void loadFont(info.script);
+    if (mode !== "native" && info.script !== "Latn") void loadFont("Latn");
+  }, [loadFont, info.script, mode]);
+  return { info, mode, toggle };
+}
+
+/** The 3-state script toggle (native / both / romanized) for a language with a non-Latin script. */
+export function ScriptToggle({ lang, mode, script }: { lang: string; mode: ScriptMode; script: ScriptCode }) {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      className="hv-speech__toggle"
+      aria-label={t(`speech.script.${mode}` as MessageKey)}
+      title={t("speech.script.cycle")}
+      onClick={() => scriptModeStore.getState().setMode(lang, nextScriptMode(mode))}
+    >
+      {scriptModeLabel(mode, SCRIPT_FONTS[script].sample)}
+    </button>
+  );
+}
+
+export interface LineProps {
   line: TokenizedLine;
   info: LangInfo;
   mode: ScriptMode;
@@ -145,7 +159,8 @@ interface LineProps {
   onTranslationShown?: (line: TokenizedLine) => void;
 }
 
-function SpeechLine({ line, info, mode, nativeLang, source, onSave, onTranslationShown }: LineProps) {
+/** One line of NPC speech: hoverable, savable words, and its translation on hover or 🌐. */
+export function SpeechLine({ line, info, mode, nativeLang, source, onSave, onTranslationShown }: LineProps) {
   const { t } = useI18n();
   const id = useId();
   const [hoverLine, setHoverLine] = useState(false);
@@ -208,7 +223,7 @@ function SpeechLine({ line, info, mode, nativeLang, source, onSave, onTranslatio
           onBlur={() => setGlobe(false)}
           onClick={() => setGlobe((g) => !g)}
         >
-          🌐
+          <GlobeIcon />
         </button>
       </div>
       {showTranslation ? (

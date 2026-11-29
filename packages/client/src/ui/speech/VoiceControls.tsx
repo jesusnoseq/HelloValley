@@ -3,6 +3,7 @@ import { TTS_SLOW_RATE } from "@hellovalley/shared";
 import { lazyTts } from "../../ai/client";
 import type { TtsClip, TtsLineRequest, TtsSpeaker } from "../../ai/tts";
 import { useI18n } from "../../i18n/I18nProvider";
+import { MutedIcon, SpeakerIcon } from "../icons";
 import { type VoicePlayer, voicePlayer } from "./voicePlayer";
 
 export interface VoiceControlsProps {
@@ -18,8 +19,8 @@ export interface VoiceControlsProps {
 type VoiceState = { status: "loading" } | { status: "ready"; clip: TtsClip } | { status: "muted" };
 
 /**
- * The NPC voice for one line (build plan M22, GDD §6.1): a replay button and a 🐢 button that
- * replays at 0.75× on the client (no new generation), or a 🔇 badge when there is no audio. The
+ * The NPC voice for one line (build plan M22, GDD §6.1): a replay button and a 0.75× button that
+ * replays slower on the client (no new generation), or a muted badge when there is no audio. The
  * parent renders the text first; the clip is fetched in an effect, after that render is on
  * screen, and played once when it arrives.
  */
@@ -58,7 +59,7 @@ export function VoiceControls({ line, autoPlay = true, tts = lazyTts, player = v
   if (state.status === "muted") {
     return (
       <span className="hv-voice hv-voice--muted" role="img" aria-label={t("speech.audio.unavailable")} title={t("speech.audio.unavailable")}>
-        🔇
+        <MutedIcon />
       </span>
     );
   }
@@ -66,10 +67,10 @@ export function VoiceControls({ line, autoPlay = true, tts = lazyTts, player = v
   return (
     <span className="hv-voice">
       <button type="button" className="hv-voice__button" aria-label={t("speech.audio.replay")} title={t("speech.audio.replay")} onClick={() => play(1)}>
-        🔁
+        <SpeakerIcon />
       </button>
       <button type="button" className="hv-voice__button" aria-label={t("speech.audio.slow")} title={t("speech.audio.slow")} onClick={() => play(TTS_SLOW_RATE)}>
-        🐢
+        {TTS_SLOW_RATE}×
       </button>
     </span>
   );

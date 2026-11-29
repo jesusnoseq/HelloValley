@@ -68,7 +68,7 @@ describe("VoiceControls", () => {
     const player = fakePlayer();
     render(<LineWithVoice line={line} tts={tts} player={player} />);
     await resolve({ ok: false, reason: "unavailable" });
-    expect(screen.getByRole("img", { name: "Voice not available for this line" }).textContent).toBe("🔇");
+    expect(screen.getByRole("img", { name: "Voice not available for this line" }).querySelector("svg")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByTestId("text").textContent).toBe("¡Hola, cariño!");
     expect(player.play).not.toHaveBeenCalled();

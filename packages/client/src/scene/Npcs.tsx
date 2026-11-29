@@ -1,6 +1,6 @@
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Box3, type Group, type Sprite } from "three";
 import {
   type ActivityAnimState,
@@ -31,7 +31,9 @@ import { useAvatar } from "../state/avatarStore";
 import { conversationStore, useConversation } from "../state/conversationStore";
 import { dioramaStore } from "../state/dioramaStore";
 import { useWorld } from "../state/worldStore";
+import { GlobeIcon } from "../ui/icons";
 import { cameraRig } from "./cameraRig";
+import "./bubbles.css";
 import { ChattingIndicator } from "./ChattingIndicator";
 import { type AppliedLod, shirtColor, syncCrowdMember } from "./Crowd";
 import { crowd } from "./crowdPlan";
@@ -221,18 +223,6 @@ function Npc({ spot, live = false }: { spot: NpcSpot; live?: boolean }) {
   );
 }
 
-const bubbleStyle: CSSProperties = {
-  maxWidth: 220,
-  padding: "5px 9px",
-  borderRadius: 12,
-  background: "rgba(255, 250, 240, 0.95)",
-  color: "#3d3a44",
-  font: "italic 14px/1.35 system-ui, sans-serif",
-  boxShadow: "0 2px 8px rgba(0, 0, 0, 0.18)",
-  overflowWrap: "anywhere",
-  pointerEvents: "auto",
-};
-
 /**
  * An ambient bark above a villager (build plan M31): the line in the player's target language;
  * hovering shows the reading and the translation into their native language.
@@ -241,17 +231,25 @@ function BarkBubble({ y, lang, nativeLang, text, reading, translation }: { y: nu
   const [hover, setHover] = useState(false);
   return (
     <Html position={[0, y, 0]} center zIndexRange={[19, 0]} style={{ transform: "translateY(-50%)" }}>
-      <div style={bubbleStyle} role="status" onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)} title={translation || undefined}>
-        {/* WCAG 3.1.2: the line is in the target language, the translation in the native one. */}
-        <div dir="auto" lang={lang}>
-          {text}
-        </div>
-        {hover && (reading || translation) ? (
-          <div style={{ fontSize: 12, opacity: 0.75, fontStyle: "normal" }}>
-            {reading ? <div>{reading}</div> : null}
-            {translation ? <div lang={nativeLang}>{translation}</div> : null}
+      <div className="hv-bubble hv-bubble--bark">
+        <div className="hv-bubble__body" role="status" onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)} title={translation || undefined}>
+          {/* WCAG 3.1.2: the line is in the target language, the translation in the native one. */}
+          <div dir="auto" lang={lang}>
+            {text}
           </div>
-        ) : null}
+          {hover && (reading || translation) ? (
+            <div className="hv-bubble__tray">
+              {reading ? <div>{reading}</div> : null}
+              {translation ? (
+                <div className="hv-bubble__translation" lang={nativeLang}>
+                  <GlobeIcon size={13} />
+                  {translation}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+        <span className="hv-bubble__tail" aria-hidden="true" />
       </div>
     </Html>
   );
