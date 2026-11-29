@@ -142,9 +142,11 @@ The town is a compact diorama (about 120 × 90 m). Buildings line one winding ro
 - **Beginner ring**: Bakery (Baker) and the community farm with a barn (Farmer). Both are right outside the apartment door.
 - **Elementary ring**: General store (Shopkeeper) and Clinic (Doctor).
 - **Town square**: fountain, benches, trees, lamps, flower beds and a notice board. The Café (Barista) opens onto it, and the Gossip lives in a house on the square and usually sits on "their" bench.
-- **Town Hall** (Mayor) closes the north side of the square. Its board holds the daily requests.
+- **Town Hall** (Mayor) closes the north side of the square, by the bridge. Its board holds the daily requests.
 - **River** crosses the whole map, with one stone bridge and a fishing dock. The Elder often fishes on the dock.
 - **Hill** across the river: Library (Librarian) and the Elder's cottage.
+
+Every building faces the same way (east, towards the default camera), so the player always sees its door without turning the view. A cobbled lane (a dirt one on the hill) leads from the road to each door that does not open onto it.
 
 Each building has an interior scene: the camera cuts away the exterior walls and roof, diorama style.
 

@@ -81,15 +81,17 @@ post-processing passes measured in headless Chrome).
 
 | Style | Triangles | Draw calls (main + shadow + post) | With a full shard on the square |
 |---|---|---|---|
-| European | 263,043 | 48 + 23 + 36 = 107 | 139 |
-| Mediterranean | 260,593 | 49 + 24 + 36 = 109 | 141 |
-| Arabic | 278,411 | 49 + 24 + 36 = 109 | 141 |
-| Japanese | 260,941 | 49 + 24 + 36 = 109 | 141 |
+| European | 271,815 | 48 + 23 + 36 = 107 | 139 |
+| Mediterranean | 269,345 | 49 + 24 + 36 = 109 | 141 |
+| Arabic | 287,183 | 49 + 24 + 36 = 109 | 141 |
+| Japanese | 269,713 | 49 + 24 + 36 = 109 | 141 |
 
 Before M37 the Arabic town was at ~305k triangles and every town at 147–149 draw calls (the
 local player included), with nothing left for other characters. Tests now hold every style at
-least 5 % under 300k triangles and at most 112 draw calls, and a full 40-player shard plus the
-nine villagers on the square under 150.
+least 3 % under 300k triangles and at most 112 draw calls, and a full 40-player shard plus the
+nine villagers on the square under 150. (The headroom was 5 % until every building turned to face
+the camera: the lanes round the buildings east of the road to their doors added ~9k triangles of
+terrain edge pieces.)
 
 What changed:
 

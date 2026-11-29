@@ -28,9 +28,10 @@ export const TRIANGLE_BUDGET = 300_000;
 
 /**
  * M37 headroom: the whole town (every style, everything in view, the local player included) stays
- * at least 5 % under the triangle budget and leaves 35 draw calls for characters (scene/crowdPlan.ts).
+ * at least 3 % under the triangle budget and leaves 35 draw calls for characters (scene/crowdPlan.ts).
+ * (It was 5 % until the door lanes, which every building facing east needs, took ~9k triangles.)
  */
-export const TOWN_TRIANGLES_WITH_HEADROOM = TRIANGLE_BUDGET * 0.95;
+export const TOWN_TRIANGLES_WITH_HEADROOM = TRIANGLE_BUDGET * 0.97;
 export const TOWN_DRAW_CALLS_WITH_HEADROOM = 112;
 
 export interface DrawCallEstimate {

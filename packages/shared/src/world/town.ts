@@ -67,15 +67,31 @@ export const TOWN_GROUND: readonly { ground: Ground; area: Area; note: string }[
   { ground: "cobble", area: [35, 32, 38, 93], note: "main road" },
   { ground: "cobble", area: [31, 84, 35, 93], note: "apartment forecourt" },
   { ground: "cobble", area: [26, 37, 48, 55], note: "town square" },
+  // Doorsteps and lanes. Every building faces east (TOWN_BUILDINGS), so the ones east of the road
+  // and the square turn their backs to it: a lane runs round each one's south side (the side the
+  // default camera sees) to its door. Each lane also covers the inside of its footprint, so its
+  // inner edge pieces lie under the walls, where the render plan skips them.
+  { ground: "cobble", area: [33, 32, 35, 38], note: "town hall forecourt" },
+  { ground: "cobble", area: [30, 33, 33, 37], note: "under the town hall" },
+  { ground: "cobble", area: [33, 75, 35, 78], note: "bakery doorstep" },
+  { ground: "cobble", area: [33, 62, 35, 65], note: "general store doorstep" },
+  { ground: "cobble", area: [38, 63, 45, 65], note: "clinic lane" },
+  { ground: "cobble", area: [41, 60, 45, 63], note: "clinic lane, front and under" },
+  { ground: "cobble", area: [38, 76, 46, 78], note: "farm lane" },
+  { ground: "cobble", area: [41, 72, 46, 76], note: "farm lane, front and under" },
+  { ground: "cobble", area: [48, 48, 53, 50], note: "gossip's lane" },
+  { ground: "cobble", area: [49, 45, 53, 48], note: "gossip's lane, front and under" },
   // Two grass flower beds by the fountain. (Grass islands cost a ring of edge pieces each, about
   // 1.7k triangles for a 2 x 1 bed, so the square's trees stand straight on the cobbles.)
   { ground: "grass", area: [36, 42, 38, 43], note: "flower bed, north of the fountain" },
   { ground: "grass", area: [36, 49, 38, 50], note: "flower bed, south of the fountain" },
-  // Dirt: the hill trail from the bridge with spurs to the library and the cottage, and the farm plot.
+  // Dirt: the hill trail from the bridge with a spur to the library and a lane round the cottage,
+  // and the farm plot inside the farm's fence.
   { ground: "path", area: [35, 13, 38, 27], note: "hill trail" },
   { ground: "path", area: [31, 13, 35, 16], note: "library spur" },
-  { ground: "path", area: [38, 14, 41, 17], note: "cottage spur" },
-  { ground: "path", area: [41, 77, 44, 80], note: "community farm plot" },
+  { ground: "path", area: [38, 17, 46, 19], note: "cottage lane" },
+  { ground: "path", area: [42, 15, 46, 17], note: "cottage lane, front and under" },
+  { ground: "path", area: [41, 67, 44, 70], note: "community farm plot" },
 ];
 
 /** Paint the ground map. */
@@ -107,20 +123,23 @@ export interface TownBuilding extends TownPlacement {
 }
 
 /**
- * Buildings face the road. West of the road they face east (rot 1), east of it west (rot 3);
- * the town hall faces the square (south, rot 0).
+ * Every building faces east (rot 1), like the apartment block, so its door faces the default
+ * camera (which looks from the south-east, cameraMath.ts) and nobody has to turn the view to find
+ * an entrance. Buildings west of the road open onto it; the ones east of the road and the square
+ * open away from it, with a lane round their south side to the door (TOWN_GROUND). The difficulty
+ * signs stand clear of the doorsteps and lanes.
  */
 export const TOWN_BUILDINGS: readonly TownBuilding[] = [
   { id: "apartment_block", at: [31, 92], rot: 1, leaves: 0 },
-  { id: "bakery", at: [33, 79], rot: 1, leaves: 1 },
-  { id: "farm", at: [41, 71], rot: 3, leaves: 1, sign: [4.2, 1.2] },
-  { id: "general_store", at: [33, 66], rot: 1, leaves: 2 },
-  { id: "clinic", at: [41, 61], rot: 3, leaves: 2, sign: [0.3, 1] },
+  { id: "bakery", at: [33, 79], rot: 1, leaves: 1, sign: [4.3, 1] },
+  { id: "farm", at: [44, 76], rot: 1, leaves: 1, sign: [4.2, 1.2] },
+  { id: "general_store", at: [33, 66], rot: 1, leaves: 2, sign: [4.3, 1] },
+  { id: "clinic", at: [43, 63], rot: 1, leaves: 2, sign: [0.3, 2.6] },
   { id: "cafe", at: [26, 45], rot: 1, leaves: 3, sign: [4.2, 0.9] },
-  { id: "gossip_house", at: [48, 44], rot: 3, leaves: 3 },
-  { id: "town_hall", at: [27, 37], rot: 0, leaves: 4, sign: [5.4, 0.9] },
+  { id: "gossip_house", at: [51, 48], rot: 1, leaves: 3, sign: [3.8, 1.8] },
+  { id: "town_hall", at: [33, 38], rot: 1, leaves: 4, sign: [0.3, 1] },
   { id: "library", at: [31, 17], rot: 1, leaves: 5 },
-  { id: "elder_cottage", at: [41, 14], rot: 3, leaves: 5, sign: [0.3, 1] },
+  { id: "elder_cottage", at: [44, 17], rot: 1, leaves: 5, sign: [0.3, 2.6] },
 ];
 
 export function townBuilding(id: BuildingRecipeId): TownBuilding {
@@ -250,7 +269,7 @@ export const TOWN_PROPS_LAYOUT: readonly TownProp[] = [
   centred("lamp", 34.5, 82.5),
   centred("lamp", 38.5, 34.5),
   // Farm and bakery corners.
-  centred("crate", 39.5, 76.5),
+  centred("crate", 39.5, 79.5),
   centred("barrel", 40, 70),
   centred("basket", 33.6, 74),
   // West meadow.
@@ -328,9 +347,9 @@ export const TOWN_PROPS_LAYOUT: readonly TownProp[] = [
     [45.5, 54],
     [46.5, 54],
   ].map(([x, z]) => centred("flowers", x!, z!, 0, 0)),
-  centred("flowers", 47.5, 44.5, 3, 0),
+  centred("flowers", 51.5, 44.5, 1, 0),
   only(["mediterranean"], centred("pergola", 32.5, 53.5)),
-  only(["mediterranean"], centred("bougainvillea", 47.5, 44.5, 3)),
+  only(["mediterranean"], centred("bougainvillea", 51.5, 44.5, 1)),
   only(["arabic"], centred("arcade", 46, 54, 0, 2)),
   ...[
     [20, 33],

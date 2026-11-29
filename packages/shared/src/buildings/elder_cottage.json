@@ -17,6 +17,6 @@
   ],
   "props": [
     { "module": "bench", "at": [3.6, 1.2] },
-    { "module": "fence", "at": [-3, 1.6], "count": 2 }
+    { "module": "fence", "at": [-3, 2.6], "count": 2 }
   ]
 }
