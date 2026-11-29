@@ -1,6 +1,10 @@
 /* Bubbles over avatars in the town (build plan M18 chat, M23 chatting indicator, M31 barks).
-   DOM overlays (drei Html): the wrapper's drop shadow covers the body and its tail as one shape. */
+   DOM overlays (drei Html): the wrapper's drop shadow covers the body and its tail as one shape.
+   drei's Html wrapper is absolutely positioned with no width, so a bubble would shrink to its
+   min-content width (one character, with overflow-wrap: anywhere): size it to its text instead,
+   up to the body's max-width. */
 .hv-bubble {
+  width: max-content;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -12,6 +16,7 @@
 
 .hv-bubble__body {
   box-sizing: border-box;
+  width: max-content;
   max-width: 260px;
   padding: 8px 12px;
   border-radius: 16px;
