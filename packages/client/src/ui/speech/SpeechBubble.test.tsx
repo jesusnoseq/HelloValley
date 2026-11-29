@@ -201,6 +201,21 @@ describe("words and translations", () => {
     expect(screen.getByText("It's sunny today.")).toBeTruthy();
   });
 
+  it("keeps the translation open after a click on 🌐 and closes it on the next click", () => {
+    renderFixture(fixture("es"));
+    const globe = screen.getAllByRole("button", { name: "Show the translation" })[0]!;
+    fireEvent.pointerEnter(globe);
+    fireEvent.focus(globe);
+    fireEvent.click(globe);
+    fireEvent.pointerLeave(globe);
+    fireEvent.blur(globe);
+    expect(screen.getByText("Do you want a coffee with milk?")).toBeTruthy();
+    expect(globe.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.pointerEnter(globe);
+    fireEvent.click(globe);
+    expect(screen.queryByText("Do you want a coffee with milk?")).toBeNull();
+  });
+
   it("keeps only the last three lines", () => {
     const base = fixture("es").lines[0]!;
     const lines: TokenizedLine[] = [1, 2, 3, 4].map((n) => ({ ...base, text: `Uno ${n}`, tokens: [{ surface: "Uno", gloss: "one" }, { surface: String(n), gloss: "" }] }));

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   effectiveScriptMode,
   fontStack,
@@ -164,15 +164,29 @@ export function SpeechLine({ line, info, mode, nativeLang, source, onSave, onTra
   const { t } = useI18n();
   const id = useId();
   const [hoverLine, setHoverLine] = useState(false);
-  const [globe, setGlobe] = useState(false);
+  // Hovering or focusing 🌐 peeks at the translation; clicking it pins it open until the next click.
+  const [peek, setPeek] = useState(false);
+  const [pinned, setPinned] = useState(false);
   const [active, setActive] = useState<number | null>(null);
   const [saved, setSaved] = useState<ReadonlySet<number>>(() => new Set());
+  const translationRef = useRef<HTMLParagraphElement>(null);
   const native = mode !== "romanized";
   const pieces = native ? linePieces(line, info.script) : romanizedPieces(line, info.script);
-  const showTranslation = (hoverLine || globe) && line.translation !== "";
+  const showTranslation = (hoverLine || peek || pinned) && line.translation !== "";
+  const fromGlobe = showTranslation && (peek || pinned);
   useEffect(() => {
     if (showTranslation) onTranslationShown?.(line);
   }, [showTranslation, line, onTranslationShown]);
+  // The conversation thread scrolls: the newest line's translation opens below the fold.
+  useEffect(() => {
+    if (fromGlobe) translationRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [fromGlobe]);
+  const toggleGlobe = () => {
+    if (pinned) {
+      setPinned(false);
+      setPeek(false);
+    } else setPinned(true);
+  };
 
   const save = (index: number) => {
     const draft = saveWordDraft(line, index, info.lang, info.script, source);
@@ -217,17 +231,17 @@ export function SpeechLine({ line, info, mode, nativeLang, source, onSave, onTra
           aria-label={t("speech.translation.show")}
           aria-expanded={showTranslation}
           aria-controls={`${id}-translation`}
-          onPointerEnter={() => setGlobe(true)}
-          onPointerLeave={() => setGlobe(false)}
-          onFocus={() => setGlobe(true)}
-          onBlur={() => setGlobe(false)}
-          onClick={() => setGlobe((g) => !g)}
+          onPointerEnter={() => setPeek(true)}
+          onPointerLeave={() => setPeek(false)}
+          onFocus={() => setPeek(true)}
+          onBlur={() => setPeek(false)}
+          onClick={toggleGlobe}
         >
           <GlobeIcon />
         </button>
       </div>
       {showTranslation ? (
-        <p id={`${id}-translation`} className="hv-line__translation" lang={nativeLang} dir="auto">
+        <p ref={translationRef} id={`${id}-translation`} className="hv-line__translation" lang={nativeLang} dir="auto">
           {line.translation}
         </p>
       ) : null}
