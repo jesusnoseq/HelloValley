@@ -18,6 +18,7 @@ import {
   type NpcId,
   npcsInSpace,
   type SpaceId,
+  townDeckY,
   type Vec2,
 } from "@hellovalley/shared";
 import { characterAssetsWith } from "../characters/assetCache";
@@ -185,7 +186,7 @@ function Npc({ spot, live = false }: { spot: NpcSpot; live?: boolean }) {
       rest = sample.heading;
       motion = sample.motion;
     }
-    g.position.set(pos[0], 0, pos[1]);
+    g.position.set(pos[0], spot.space === "town" ? townDeckY(pos[0], pos[1]) : 0, pos[1]);
     const state0 = conversationStore.getState();
     // Crowd level of detail (M37): the villager the player talks to is always drawn in full.
     syncCrowdMember(

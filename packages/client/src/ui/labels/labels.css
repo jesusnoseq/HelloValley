@@ -52,3 +52,19 @@
   color: #3c8a5a;
   font-weight: 700;
 }
+
+/* While the word's clip is being made the play button shows a spinner (same footprint as 🔊). */
+.hv-label__play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6em;
+}
+
+.hv-label button:disabled {
+  cursor: progress;
+}
+
+.hv-label button:disabled:hover {
+  background: transparent;
+}

@@ -15,8 +15,8 @@ export interface LabelState {
 
 export const labelStore = createStore<LabelState>()(() => ({ byLang: {}, status: {} }));
 
-type Loader = (lang: string) => Promise<LabelLoad>;
-let loader: Loader = (lang) => import("../ai/client").then((m) => m.loadWorldLabels(lang));
+type Loader = (lang: string, onProgress: (labels: LabelMap) => void) => Promise<LabelLoad>;
+let loader: Loader = (lang, onProgress) => import("../ai/client").then((m) => m.loadWorldLabels(lang, onProgress));
 
 /** Tests replace the loader. */
 export function setLabelLoader(next: Loader): void {
@@ -28,7 +28,9 @@ export function requestLabels(lang: string): void {
   const status = labelStore.getState().status[lang];
   if (status === "ready" || status === "loading") return;
   labelStore.setState((s) => ({ status: { ...s.status, [lang]: "loading" } }));
-  loader(lang)
+  // Labels show as each batch arrives; the status stays "loading" until the load ends.
+  const onProgress = (labels: LabelMap) => labelStore.setState((s) => ({ byLang: { ...s.byLang, [lang]: { ...s.byLang[lang], ...labels } } }));
+  loader(lang, onProgress)
     .then((load) =>
       labelStore.setState((s) => ({
         byLang: { ...s.byLang, [lang]: load.labels },

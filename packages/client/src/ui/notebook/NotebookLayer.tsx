@@ -6,7 +6,10 @@ import { useI18n } from "../../i18n/I18nProvider";
 import type { MessageKey } from "../../i18n/messages.en";
 import type { Notebook } from "../../notebook/notebook";
 import { type NotebookStore, notebookStore, setNotebookOpen, useNotebook } from "../../state/notebookStore";
+import { SpinnerIcon } from "../icons";
+import { useWordPlayback } from "../speech/useWordPlayback";
 import { type VoicePlayer, voicePlayer } from "../speech/voicePlayer";
+import "../speech/speech.css";
 import { ReviewSession } from "./ReviewSession";
 import { sourceName } from "./sourceName";
 import "./notebook.css";
@@ -71,11 +74,9 @@ export function NotebookLayer({ notebook, store = notebookStore, tts = lazyTts, 
     if (open && !reviewing) heading.current?.focus();
   }, [open, reviewing]);
 
+  const voice = useWordPlayback(tts, player);
   const playWord = (item: NotebookItem) => {
-    if (!lang) return;
-    void tts.clip(wordTtsLine(item.entry, lang)).then((r) => {
-      if (r.ok) player.play(r.clip, 1).catch(() => undefined);
-    });
+    if (lang) voice.play(item.id, wordTtsLine(item.entry, lang));
   };
 
   const recentSave = lastSave && now() - lastSave.at < 4000 ? lastSave : null;
@@ -144,8 +145,15 @@ export function NotebookLayer({ notebook, store = notebookStore, tts = lazyTts, 
               <ul className="hv-notebook__list">
                 {items.slice(0, NOTEBOOK_LIST_MAX).map((item) => (
                   <li key={item.id}>
-                    <button type="button" className="hv-notebook__play" aria-label={t("notebook.play", { word: item.entry.surface })} onClick={() => playWord(item)}>
-                      🔊
+                    <button
+                      type="button"
+                      className="hv-notebook__play"
+                      aria-label={voice.loading === item.id ? t("speech.audio.loading") : t("notebook.play", { word: item.entry.surface })}
+                      aria-busy={voice.loading === item.id}
+                      disabled={voice.loading === item.id}
+                      onClick={() => playWord(item)}
+                    >
+                      {voice.loading === item.id ? <SpinnerIcon /> : "🔊"}
                     </button>
                     <span className="hv-notebook__word" lang={lang ?? undefined}>
                       {item.entry.surface}

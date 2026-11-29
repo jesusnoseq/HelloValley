@@ -11,6 +11,7 @@ import {
   getSeat,
   isPrivateSpace,
   seatedPivotY,
+  townDeckY,
 } from "@hellovalley/shared";
 import { characterAssetsWith } from "../characters/assetCache";
 import { assembleAvatar, tintAvatar } from "../characters/avatarLook";
@@ -151,7 +152,8 @@ function RemoteAvatar({ info }: { info: RemotePlayerInfo }) {
     const seat = seatRef.current && seatRef.current.space === sample.space ? seatRef.current : null;
     // Seated, the pivot rises so the sit pose rests on the seat top (eased like the local player's).
     liftY.current = damp(liftY.current, seat ? seatedPivotY(seat, sitHeight.current) : 0, SEAT_LIFT_RATE, dt);
-    g.position.set(seat ? seat.pos[0] : sample.x, liftY.current, seat ? seat.pos[1] : sample.z);
+    const deckY = !seat && sample.space === "town" ? townDeckY(sample.x, sample.z) : 0;
+    g.position.set(seat ? seat.pos[0] : sample.x, liftY.current + deckY, seat ? seat.pos[1] : sample.z);
     g.rotation.y = seat ? seat.facing : sample.heading;
     syncCrowdMember(crowdId, { x: g.position.x, z: g.position.z, visible: g.visible, color: shirtColor(character) }, { root: character?.root ?? null, tag: tagRef.current }, lodRef);
     const m = machine.current;

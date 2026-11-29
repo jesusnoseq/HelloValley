@@ -19,6 +19,7 @@ import {
   nearestInteractable,
   nearestSpawn,
   talkSpotFor,
+  townDeckY,
   pickNpc,
   PlayerController,
   type SpacePoint,
@@ -420,7 +421,9 @@ export function Player({ start, cutaway }: { start: SpacePoint; cutaway: Buildin
     if (g) {
       // Seated, the pivot rises so the sit pose rests on the seat top instead of sinking into it.
       liftY.current = damp(liftY.current, sitOn ? seatedPivotY(sitOn, sitHeight.current) : 0, SEAT_LIFT_RATE, dt);
-      g.position.set(sitOn ? sitOn.pos[0] : pos[0], liftY.current, sitOn ? sitOn.pos[1] : pos[1]);
+      // Walking, the feet follow the humped bridge deck instead of the ground plane.
+      const deckY = !sitOn && space === "town" ? townDeckY(pos[0], pos[1]) : 0;
+      g.position.set(sitOn ? sitOn.pos[0] : pos[0], liftY.current + deckY, sitOn ? sitOn.pos[1] : pos[1]);
       g.rotation.y = heading.current;
     }
     if (g && character && space === "town") cutaway.value.set(g.position.x, g.position.y, g.position.z, avatarHeight);
@@ -439,7 +442,7 @@ export function Player({ start, cutaway }: { start: SpacePoint; cutaway: Buildin
     if (m) {
       const goal: Vec2 | undefined = controller.waypoints?.at(-1);
       m.visible = goal !== undefined;
-      if (goal) m.position.set(goal[0], 0.03, goal[1]);
+      if (goal) m.position.set(goal[0], 0.03 + (space === "town" ? townDeckY(goal[0], goal[1]) : 0), goal[1]);
     }
     // Before the camera (priority 0) so it follows this frame's position.
   }, -1);

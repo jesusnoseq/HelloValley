@@ -46,7 +46,12 @@ export interface LabelLoad {
 }
 
 export interface LabelSource {
-  load(lang: string): Promise<LabelLoad>;
+  /**
+   * The language's labels. `onProgress` receives the labels known so far after the seeded read
+   * and after each generated batch, so names switch to the target language as they arrive rather
+   * than after the last batch.
+   */
+  load(lang: string, onProgress?: (labels: LabelMap) => void): Promise<LabelLoad>;
 }
 
 /** Wait before generating failed batches again (my number). */
@@ -57,6 +62,11 @@ export function createLabelSource(deps: LabelDeps): LabelSource {
   const done = new Map<string, LabelLoad>();
   const partial = new Map<string, { labels: Record<string, LabelText>; at: number }>();
   const inFlight = new Map<string, Promise<LabelLoad>>();
+  const listeners = new Map<string, Set<(labels: LabelMap) => void>>();
+  const progress = (lang: string, labels: Record<string, LabelText>) => {
+    const snapshot = { ...labels };
+    for (const listener of listeners.get(lang) ?? []) listener(snapshot);
+  };
 
   async function fill(lang: string): Promise<LabelLoad> {
     const prev = partial.get(lang);
@@ -64,6 +74,7 @@ export function createLabelSource(deps: LabelDeps): LabelSource {
     if (!prev) {
       const seeded = await deps.seeded(lang).catch(() => null);
       for (const [key, value] of Object.entries(seeded ?? {})) labels[key] = value;
+      if (seeded) progress(lang, labels);
     }
     const missing = LABEL_KEYS.filter((k) => !labels[k]);
     for (let i = 0; i < missing.length; i += WORLD_LABELS_BATCH) {
@@ -72,6 +83,7 @@ export function createLabelSource(deps: LabelDeps): LabelSource {
       if (!result?.ok) continue;
       const wanted = new Set(batch);
       for (const l of result.value.labels) if (wanted.has(l.key)) labels[l.key] = l.reading ? { word: l.word, reading: l.reading } : { word: l.word };
+      progress(lang, labels);
     }
     const complete = LABEL_KEYS.every((k) => labels[k]);
     const load = { labels, complete };
@@ -83,14 +95,20 @@ export function createLabelSource(deps: LabelDeps): LabelSource {
   }
 
   return {
-    load(lang) {
+    load(lang, onProgress) {
       const hit = done.get(lang);
       if (hit) return Promise.resolve(hit);
       const p = partial.get(lang);
       if (p && now() - p.at < LABEL_RETRY_MS) return Promise.resolve({ labels: p.labels, complete: false });
+      let set = listeners.get(lang);
+      if (!set) listeners.set(lang, (set = new Set()));
+      if (onProgress) set.add(onProgress);
       let pending = inFlight.get(lang);
       if (!pending) {
-        pending = fill(lang).finally(() => inFlight.delete(lang));
+        pending = fill(lang).finally(() => {
+          inFlight.delete(lang);
+          listeners.delete(lang);
+        });
         inFlight.set(lang, pending);
       }
       return pending;

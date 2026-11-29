@@ -156,6 +156,42 @@ export function townDecks(): Area[] {
   return out;
 }
 
+interface DeckHump {
+  area: Area;
+  crown: number;
+  /** The span runs along town z (rot 0 or 2), else along x. */
+  alongZ: boolean;
+}
+
+let humps: DeckHump[] | undefined;
+
+function townDeckHumps(): DeckHump[] {
+  if (humps) return humps;
+  humps = [];
+  for (const p of TOWN_PROPS_LAYOUT) {
+    const def = townPropFills(p)
+      .map((m) => TOWN_PROPS[m] as { walk?: Rect; crown?: number })
+      .find((d) => d.walk !== undefined && d.crown !== undefined);
+    if (def?.walk && def.crown) humps.push({ area: rectToTown(p, def.walk), crown: def.crown, alongZ: ((p.rot % 2) + 2) % 2 === 0 });
+  }
+  return humps;
+}
+
+/**
+ * Height of the walking surface at a town point: the deck of a humped bridge, else the ground
+ * plane (0). Characters stand at this height so they walk over the bridge instead of through it.
+ */
+export function townDeckY(x: number, z: number): number {
+  for (const h of townDeckHumps()) {
+    const [x0, z0, x1, z1] = h.area;
+    if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+    const [a, b, v] = h.alongZ ? [z0, z1, z] : [x0, x1, x];
+    const t = (v - (a + b) / 2) / ((b - a) / 2);
+    return h.crown * (1 - t * t);
+  }
+  return 0;
+}
+
 /** Build the town's walkability grid (from `townBlockers()`, or other blockers for checks). */
 export function buildTownNavGrid(cell = NAV_CELL_M, blockers: readonly Blocker[] = townBlockers()): NavGrid {
   const grid = createNavGrid(TOWN_W, TOWN_D, cell);

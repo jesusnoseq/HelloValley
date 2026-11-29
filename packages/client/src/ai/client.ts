@@ -5,7 +5,7 @@ import type { TaskResult } from "./hybrid";
 import type { ChatModeration } from "./moderation";
 import type { TranslateResult, Translator } from "./translate";
 import type { TtsResult, TtsSpeaker } from "./tts";
-import type { LabelLoad } from "../labels/labelSource";
+import type { LabelLoad, LabelMap } from "../labels/labelSource";
 import type { BarkLine } from "./barks";
 
 /**
@@ -114,9 +114,9 @@ export const lazyTts: TtsSpeaker = {
 };
 
 /** World labels for a target language (build plan M25); a failure leaves the English words. */
-export function loadWorldLabels(lang: string): Promise<LabelLoad> {
+export function loadWorldLabels(lang: string, onProgress?: (labels: LabelMap) => void): Promise<LabelLoad> {
   return loadAiRuntime()
-    .then((r) => r.labels().load(lang))
+    .then((r) => r.labels().load(lang, onProgress))
     .catch((): LabelLoad => ({ labels: {}, complete: false }));
 }
 

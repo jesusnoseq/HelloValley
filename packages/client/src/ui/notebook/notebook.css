@@ -231,3 +231,15 @@
   padding: 8px;
   font-weight: 600;
 }
+
+/* While the word's clip is being made the play button shows a spinner (same footprint as 🔊). */
+.hv-notebook__play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6em;
+}
+
+.hv-notebook__play:disabled {
+  cursor: progress;
+}

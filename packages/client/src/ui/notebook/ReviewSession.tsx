@@ -16,6 +16,7 @@ import type { TtsClip, TtsSpeaker } from "../../ai/tts";
 import { useI18n } from "../../i18n/I18nProvider";
 import type { MessageKey } from "../../i18n/messages.en";
 import type { Notebook } from "../../notebook/notebook";
+import { SpinnerIcon } from "../icons";
 import { type VoicePlayer, voicePlayer } from "../speech/voicePlayer";
 import { sourceName } from "./sourceName";
 
@@ -167,7 +168,7 @@ export function ReviewSession({ notebook, items, lang, onClose, tts = lazyTts, p
         <p className="hv-review__audio">
           {clip === null ? (
             <span role="status" aria-label={t("speech.audio.loading")}>
-              …
+              <SpinnerIcon />
             </span>
           ) : clip === "none" ? (
             <span role="img" aria-label={t("speech.audio.unavailable")}>

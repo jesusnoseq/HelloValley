@@ -27,6 +27,12 @@ export interface TownPropDef {
   blocks?: Rect;
   /** Deck you walk on even over water (bridge, dock). */
   walk?: Rect;
+  /**
+   * How far the walk deck rises at mid-span above the ground (a humped bridge): a parabola along
+   * the module's depth, 0 at both ends. Mirrors DECK_CROWN (+ the 3 cm deck surface) in
+   * tools/blender/hvmodules/common/water.py. Omitted for flat decks.
+   */
+  crown?: number;
   /** The blocker covers the manifest bounds (solid props). Trees block only at the trunk. */
   solid?: boolean;
 }
@@ -50,7 +56,7 @@ export const TOWN_PROPS = {
   "tree.deciduous": { kit: "common", w: 2, d: 2, blocks: [0.7, -1.3, 1.3, -0.7] },
   "tree.conifer": { kit: "common", w: 2, d: 2, blocks: [0.7, -1.3, 1.3, -0.7] },
   "tree.cypress": { kit: "common", w: 1, d: 1, blocks: [0.3, -0.7, 0.7, -0.3] },
-  "bridge.stone": { kit: "common", w: 2, d: 4, walk: [0.4, -4, 1.6, 0] },
+  "bridge.stone": { kit: "common", w: 2, d: 4, walk: [0.4, -4, 1.6, 0], crown: 0.58 },
   "dock.fishing": { kit: "common", w: 2, d: 3, walk: [0.4, -3, 1.6, -0.2] },
   // Per-style dressing (dressing.ts, M34): common-kit trees other styles swap in, and the style
   // kits' extras. A swap's walking area is the union over styles of what each fill blocks, so
@@ -69,7 +75,7 @@ export const TOWN_PROPS = {
   "lantern.stone": { kit: "style", style: "japanese", w: 1, d: 1, blocks: [0.15, -0.85, 0.85, -0.15], solid: true },
   "tree.pine": { kit: "style", style: "japanese", w: 2, d: 2, blocks: [0.7, -1.3, 1.3, -0.7] },
   "tree.maple": { kit: "style", style: "japanese", w: 2, d: 2, blocks: [0.7, -1.3, 1.3, -0.7] },
-  "bridge.wooden": { kit: "style", style: "japanese", w: 2, d: 4, walk: [0.4, -4, 1.6, 0] },
+  "bridge.wooden": { kit: "style", style: "japanese", w: 2, d: 4, walk: [0.4, -4, 1.6, 0], crown: 0.58 },
 } as const satisfies Record<string, TownPropDef>;
 
 export type TownPropModuleId = keyof typeof TOWN_PROPS;

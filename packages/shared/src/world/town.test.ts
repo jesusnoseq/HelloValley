@@ -8,7 +8,7 @@ import { BUILDING_RECIPE_IDS } from "../buildings/schema";
 import { FORAGE_ZONES } from "../data/forage";
 import { PLACE_IDS } from "../data/world";
 import { findPath, segmentWalkable } from "./astar";
-import { type Blocker, buildTownNavGrid, cellOf, isWalkable, NAV_CELL_M, townBlockers, townDecks, townNavGrid } from "./navgrid";
+import { type Blocker, buildTownNavGrid, cellOf, isWalkable, NAV_CELL_M, townBlockers, townDeckY, townDecks, townNavGrid } from "./navgrid";
 import { STYLE_IDS, type StyleId } from "../data/styles";
 import { dressTownProp, isDressedProp, STYLE_TOWN_DRESSING, townPropBlocks, townPropFills } from "./dressing";
 import { type Rect, TOWN_PROPS, type TownPropDef, type TownPropModuleId } from "./props";
@@ -306,6 +306,25 @@ describe("walkability grid", () => {
       return x >= deck[0] && x <= deck[2];
     });
     expect(onBridge).toBe(true);
+  });
+
+  it("lifts walkers over the bridge hump and nowhere else", () => {
+    const bridge = townPlaces().bridge;
+    const crown = TOWN_PROPS["bridge.stone"].crown;
+    // Every fill of the bridge has the same hump.
+    expect(TOWN_PROPS["bridge.wooden"].crown).toBe(crown);
+    expect(townDeckY(bridge[0], bridge[1])).toBeCloseTo(crown);
+    const [x0, z0, x1, z1] = townDecks()[0]!;
+    // Level with the banks at both ends, rising toward the middle.
+    expect(townDeckY((x0 + x1) / 2, z0)).toBeCloseTo(0);
+    expect(townDeckY((x0 + x1) / 2, z1)).toBeCloseTo(0);
+    const quarter = townDeckY((x0 + x1) / 2, z0 + (z1 - z0) / 4);
+    expect(quarter).toBeGreaterThan(0);
+    expect(quarter).toBeLessThan(crown);
+    // The dock and the ground are flat.
+    expect(townDeckY(SPAWN_POINT[0], SPAWN_POINT[1])).toBe(0);
+    const dock = townDecks()[1]!;
+    expect(townDeckY((dock[0] + dock[2]) / 2, (dock[1] + dock[3]) / 2)).toBe(0);
   });
 });
 
