@@ -6,7 +6,7 @@
 #   FIREBASE_PROJECT_ID        the production Firebase project id
 #   FIREBASE_SERVICE_ACCOUNT   the game server's service account JSON key (raw or base64)
 #
-# The app name is also the client's server host: VITE_SERVER_URL=https://hellovalley.fly.dev and
+# The app name is also the client's server host: VITE_SERVER_URL=https://server.hellovalley.app (a custom domain on this app, see docs/deploy.md) and
 # the Hosting CSP connect-src in firebase.json (tests/deploy checks they agree).
 
 app = "hellovalley"

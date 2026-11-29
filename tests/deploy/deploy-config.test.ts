@@ -132,7 +132,7 @@ describe("the Content-Security-Policy", () => {
 
   it("allows the game server on Fly.io (HTTPS and WebSocket) named in fly.toml", () => {
     expect(flyApp).toBeTruthy();
-    expect(directive("connect-src")).toEqual(expect.arrayContaining([`https://${flyApp}.fly.dev`, `wss://${flyApp}.fly.dev`]));
+    expect(directive("connect-src")).toEqual(expect.arrayContaining([`https://${flyApp}.fly.dev`, `wss://${flyApp}.fly.dev`, "https://server.hellovalley.app", "wss://server.hellovalley.app"]));
   });
 });
 
@@ -180,10 +180,13 @@ describe("Firebase data configuration", () => {
     expect(indexes.indexes).toEqual([]);
   });
 
-  it("lets the Hosting origins read Storage clips", () => {
+  it("lets the production site and Firebase Hosting origins read Storage clips", () => {
     const cors = json("storage.cors.json") as { origin: string[]; method: string[] }[];
+    const { projects: { prod } } = json(".firebaserc") as { projects: { prod: string } };
     expect(cors[0]!.method).toEqual(["GET", "HEAD"]);
-    for (const origin of cors[0]!.origin) expect(origin).toMatch(/^https:\/\/[a-z0-9-]+\.(web\.app|firebaseapp\.com)$/);
+    expect([...cors[0]!.origin].sort()).toEqual([
+      "https://hellovalley.app", `https://${prod}.web.app`, `https://${prod}.firebaseapp.com`,
+    ].sort());
   });
 });
 

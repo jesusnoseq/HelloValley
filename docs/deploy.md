@@ -28,7 +28,7 @@ Pick these first. The repo assumes the defaults; if you change one, change every
 | Name | Default | Appears in |
 |---|---|---|
 | Firebase project id (`$PROJECT`) | `hellovalley-app` | `storage.cors.json` origins, `.firebaserc` alias (step 1) |
-| Fly app (`$FLY_APP`) | `hellovalley` → `https://hellovalley.fly.dev` | `fly.toml` `app`, the `firebase.json` CSP `connect-src` (https and wss), `VITE_SERVER_URL` |
+| Fly app (`$FLY_APP`) | `hellovalley` → `https://server.hellovalley.app` (`https://hellovalley.fly.dev` still works) | `fly.toml` `app`, the `firebase.json` CSP `connect-src` (https and wss), `VITE_SERVER_URL` |
 | Firestore and Storage location | `europe-west1` (Belgium) | chosen in the console, cannot change later |
 | Fly region | `ams` (Amsterdam, close to `europe-west1`) | `fly.toml` `primary_region` |
 
@@ -74,7 +74,8 @@ Set `PROJECT=hellovalley-app` in your Bash session before running commands that 
 
 1. Go to **Build → Firestore Database → Create database**. Choose **Standard edition**, **Native mode** and
    location `europe-west1`, and start in production mode (the repo's rules replace the default ones).
-2. Deploy the rules, the indexes and the TTL policy:
+2. Deploy the rules, the indexes and the TTL policy (TTL requires billing). If billing is not yet
+   enabled, deploy just the rules with `firebase deploy --only firestore:rules --project prod`.
    ```bash
    firebase deploy --only firestore:rules,firestore:indexes --project prod
    ```
@@ -105,8 +106,8 @@ Set `PROJECT=hellovalley-app` in your Bash session before running commands that 
    gcloud storage buckets update gs://$BUCKET --cors-file=storage.cors.json
    gcloud storage buckets describe gs://$BUCKET --format="default(cors_config)"
    ```
-   `storage.cors.json` allows `GET`/`HEAD` from `https://$PROJECT.web.app` and `https://$PROJECT.firebaseapp.com`.
-   Add a custom domain there if you use one. A dev project that is used from `npm run dev` also needs
+   `storage.cors.json` allows `GET`/`HEAD` from `https://hellovalley.app`, `https://$PROJECT.web.app` and
+   `https://$PROJECT.firebaseapp.com`. A dev project that is used from `npm run dev` also needs
    `http://127.0.0.1:5173`.
 
 ## 5. Firebase AI Logic and the server prompt templates
@@ -192,6 +193,11 @@ fly deploy --ha=false                         # builds packages/server/Dockerfil
 fly scale count 1 --yes                       # exactly ONE Machine (in-memory shards and matchmaker)
 fly status
 curl -fsS https://$FLY_APP.fly.dev/healthz    # {"ok":true}
+
+# Custom domain (Cloudflare DNS, "DNS only", not proxied): A server -> the app's shared IPv4 and
+# AAAA server -> its dedicated IPv6 (`fly ips list`), then:
+fly certs add server.hellovalley.app --app $FLY_APP
+fly certs check server.hellovalley.app --app $FLY_APP    # "Issued"
 ```
 
 - `fly.toml` sets `PORT=8080`, `HOST=0.0.0.0`, `NODE_ENV=production` and `APP_CHECK=enforce`. It also keeps the
@@ -217,7 +223,7 @@ VITE_FIREBASE_API_KEY=…
 VITE_FIREBASE_AUTH_DOMAIN=$PROJECT.firebaseapp.com
 VITE_FIREBASE_STORAGE_BUCKET=$BUCKET            # new projects: $PROJECT.firebasestorage.app
 VITE_FIREBASE_APP_ID=…
-VITE_SERVER_URL=https://$FLY_APP.fly.dev
+VITE_SERVER_URL=https://server.hellovalley.app    # custom domain on the Fly app; https://$FLY_APP.fly.dev also works
 VITE_RECAPTCHA_ENTERPRISE_SITE_KEY=…
 # Never set VITE_APPCHECK_DEBUG_TOKEN or VITE_FIREBASE_EMULATORS here.
 ```
@@ -281,7 +287,7 @@ firebase deploy --only hosting --project prod
   | `script-src` | `'self' 'wasm-unsafe-eval'`, `https://apis.google.com`, `https://www.google.com/recaptcha/`, `https://www.gstatic.com/recaptcha/` | the bundle, the meshopt WebAssembly decoder for the kits, the Firebase Auth popup helper, reCAPTCHA Enterprise. No `'unsafe-inline'` or `'unsafe-eval'` (the Vite build sets zod's `jitless` in every chunk so zod never probes `new Function`) |
   | `style-src` | `'self' 'unsafe-inline'`, `https://fonts.googleapis.com` | the CSS, React/drei inline styles, the Noto font stylesheets (`shared/src/language/fonts.ts`) |
   | `font-src` | `'self' data:`, `https://fonts.gstatic.com` | Noto font files |
-  | `connect-src` | `'self' data: blob:`, `https://*.googleapis.com`, `https://www.google.com/recaptcha/`, `https://$FLY_APP.fly.dev`, `wss://$FLY_APP.fly.dev` | Auth, Firestore, Storage, AI Logic, Remote Config, Installations, App Check; reCAPTCHA; the game server's HTTP API and WebSocket |
+  | `connect-src` | `'self' data: blob:`, `https://*.googleapis.com`, `https://www.google.com/recaptcha/`, `https://server.hellovalley.app`, `wss://server.hellovalley.app`, `https://$FLY_APP.fly.dev`, `wss://$FLY_APP.fly.dev` | Auth, Firestore, Storage, AI Logic, Remote Config, Installations, App Check; reCAPTCHA; the game server's HTTP API and WebSocket |
   | `frame-src` | `'self'`, `https://*.firebaseapp.com`, `https://www.google.com/recaptcha/`, `https://recaptcha.google.com/recaptcha/` | the Auth iframe on the auth domain, reCAPTCHA |
   | `img-src`, `media-src`, `worker-src` | `'self' data: blob:` (+ `https://www.gstatic.com` for images) | textures, voice clips played from blobs |
   | others | `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`, `upgrade-insecure-requests` | hardening |
@@ -293,7 +299,7 @@ firebase deploy --only hosting --project prod
 
 ## 12. Post-deploy checks (acceptance)
 
-1. `curl https://$FLY_APP.fly.dev/healthz` returns `{"ok":true}`, and `fly status` shows exactly one Machine.
+1. `curl https://server.hellovalley.app/healthz` returns `{"ok":true}`, and `fly status` shows exactly one Machine.
 2. Open `https://$PROJECT.web.app` in desktop Chrome, sign in with Google and finish onboarding. The debug
    overlay shows `server: connected · NN ms` and `shard 1`.
 3. **Two players**: sign in with a second Google account in another Chrome profile (not an incognito tab of the
