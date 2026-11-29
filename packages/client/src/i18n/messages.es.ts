@@ -267,7 +267,7 @@ export const es: Catalog = {
   "npc.name.mayor": "Alcalde",
   "npc.name.librarian": "Bibliotecaria",
   "npc.name.doctor": "Doctora",
-  "npc.name.gossip": "Cotilla",
+  "npc.name.gossip": "Rossip",
   "npc.name.elder": "Anciano",
   "convo.talkHint": "Hablar con: {name}",
   "convo.title": "Hablando con: {name}",

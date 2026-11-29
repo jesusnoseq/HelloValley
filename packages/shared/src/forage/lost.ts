@@ -1,6 +1,6 @@
 import { getItem } from "../data/items";
 import { LOST_ITEMS, type LostItemDef, type LostItemId, LOST_ITEM_IDS } from "../data/forage";
-import { getNpc, type NpcId } from "../data/npcs";
+import { npcEnglishReference, type NpcId } from "../data/npcs";
 import type { PlaceId } from "../data/world";
 import { clampHearts, type NpcBond } from "../npc/friendship";
 import type { ForageSpawn } from "./spawns";
@@ -83,7 +83,7 @@ export function lostItemFlags(npcId: NpcId, inventory: readonly { itemId: string
     flags.push(
       owner === npcId
         ? `the player found your lost ${lostName(e.itemId)} and is carrying it (they can give it back to you)`
-        : `the player is carrying the ${getNpc(owner).englishName}'s lost ${lostName(e.itemId)}`,
+        : `the player is carrying ${npcEnglishReference(owner)}'s lost ${lostName(e.itemId)}`,
     );
   }
   return flags;

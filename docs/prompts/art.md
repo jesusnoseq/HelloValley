@@ -117,7 +117,7 @@ grid rhythm. Character details: {{details}}. Warm interior light from windows. N
 | General store | crowded shopfront with crates, barrels, a hanging "special price" sign, goods on the pavement |
 | Clinic | tidy, clean façade, green cross sign, potted herbs, a bench for waiting |
 | Café | terrace tables with parasols, chalkboard menu, coffee-cup sign, string lights |
-| Gossip's house | colourful flowers everywhere, open window with curtains fluttering, bench right outside |
+| Rossip's house | colourful flowers everywhere, open window with curtains fluttering, bench right outside |
 | Town hall | grand symmetric façade, clock, flagpoles with festival bunting, notice board, steps |
 | Library | tall arched windows, book-shaped sign, ivy, reading bench, lamp |
 | Elder's cottage | small and crooked, overgrown garden, fishing rods by the door, wind chime, smoke from chimney |
@@ -169,7 +169,7 @@ Character sheet of {{npc}} from a cozy village: a humanized {{animal}} with chib
 | Shopkeeper | waistcoat, bow tie, measuring tape | sly grin, excited, mock-shocked, winking, persuasive, generous | presenting an item with a flourish |
 | Doctor | white coat, stethoscope, eye bags | exhausted, stern, sceptical, relieved, sighing, kind | holding a clipboard, pinching nose bridge |
 | Barista | black apron, beret, rolled sleeves | smirk, unimpressed, flustered, dreamy, ironic, pleased | pouring latte art |
-| Gossip | colourful shawl, big earrings | gasp, whisper, delighted, scandalized, curious, smug | hand cupped to mouth whispering |
+| Rossip | colourful shawl, big earrings | gasp, whisper, delighted, scandalized, curious, smug | hand cupped to mouth whispering |
 | Mayor | sash, top hat, ribbon badge | grandiose, outraged, teary-proud, panicking, beaming, declaring | pointing to the sky on a small podium |
 | Librarian | round glasses, cardigan, book under arm | pedantic, shy, correcting, hiding a romance novel, curious, blushing | adjusting glasses with one finger |
 | Elder | woolly vest, walking stick, fishing hat | mischievous, nostalgic, sleepy, wise, laughing, mysterious | sitting on the dock with a fishing rod |

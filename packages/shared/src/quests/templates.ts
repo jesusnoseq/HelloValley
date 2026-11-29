@@ -1,7 +1,7 @@
 import { type FishId, getFish } from "../data/fish";
 import { type ForageKind, getForage } from "../data/forage";
 import { getItem, type ItemId } from "../data/items";
-import { getNpc, type NpcId } from "../data/npcs";
+import { getNpc, npcEnglishReference, type NpcId } from "../data/npcs";
 import { getRecipe, type RecipeId } from "../data/recipes";
 import { QUEST_COMPLETION_HEARTS } from "../npc/friendship";
 
@@ -149,7 +149,6 @@ export function baseQuestReward(t: Pick<QuestTemplate, "target">): QuestReward {
 // ---------------------------------------------------------------------------------------------
 // Plain English facts (the prompt's `quest_json` and the NPC context; never shown to the player)
 
-const npcName = (id: NpcId) => getNpc(id).englishName.replace(/^the /i, "");
 const itemWord = (id: ItemId) => getFish(id)?.englishName ?? getForage(id)?.englishName ?? id.replace(/_/g, " ");
 
 /** The details the notice must contain (npc-runtime.md §9.3: who, what, quantity, where, deadline). */
@@ -163,13 +162,13 @@ export interface QuestFacts {
 }
 
 export function questFacts(t: QuestTemplate): QuestFacts {
-  const who = npcName(t.giver);
+  const who = getNpc(t.giver).englishName;
   const target = t.target;
   switch (target.kind) {
     case "deliver":
-      return { kind: target.kind, who, what: itemWord(target.itemId), quantity: target.qty, where: `deliver to the ${npcName(target.to)}`, deadline: `before ${target.by}` };
+      return { kind: target.kind, who, what: itemWord(target.itemId), quantity: target.qty, where: `deliver to ${npcEnglishReference(target.to)}`, deadline: `before ${target.by}` };
     case "fetch":
-      return { kind: target.kind, who, what: itemWord(target.itemId), quantity: target.qty, where: `bring to the ${who}`, deadline: "today" };
+      return { kind: target.kind, who, what: itemWord(target.itemId), quantity: target.qty, where: `bring to ${npcEnglishReference(t.giver)}`, deadline: "today" };
     case "catch":
       return { kind: target.kind, who, what: target.fishId ? `${itemWord(target.fishId)} (catch at the river)` : "any fish (catch at the river)", quantity: target.qty, deadline: "today" };
     case "cook":

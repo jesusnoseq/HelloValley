@@ -118,7 +118,8 @@ export const CLOTHING_LABEL_KEYS = { shirt: "clothing.shirt", trousers: "clothin
 function buildRegistry(): Readonly<Record<string, string>> {
   const out: Record<string, string> = {};
   for (const id of ITEM_IDS) out[itemLabelKey(id)] = humanize(id);
-  for (const id of NPC_IDS) out[npcLabelKey(id)] = getNpc(id).englishName.toLowerCase();
+  // Teach the role as vocabulary; Rossip's proper name is shown on the name tag.
+  for (const id of NPC_IDS) out[npcLabelKey(id)] = id === "gossip" ? "gossip" : getNpc(id).englishName.toLowerCase();
   for (const id of BUILDING_RECIPE_IDS) out[buildingLabelKey(id)] = BUILDING_WORDS[id];
   for (const id of Object.keys(TOWN_PROPS) as TownPropModuleId[]) out[propLabelKey(id)] = PROP_WORDS[id];
   for (const id of Object.keys(INTERIOR_FURNITURE) as FurnitureModuleId[]) out[furnitureLabelKey(id)] = FURNITURE_WORDS[id];

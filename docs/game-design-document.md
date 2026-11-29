@@ -128,7 +128,7 @@ The town is a compact diorama (about 120 × 90 m). Buildings line one winding ro
                     │   TOWN SQUARE        │
                     │  ⛲ fountain · 🌳 trees│
                     │  🪑 benches · lamps   │                ★★★ Intermediate
-                    │  ☕ Café   🏠 Gossip's │
+                    │  ☕ Café   🏠 Rossip's │
                     │           house      │
                     └──────────┬──────────┘
                  🏪 General store   🏥 Clinic                ★★ Elementary
@@ -141,7 +141,7 @@ The town is a compact diorama (about 120 × 90 m). Buildings line one winding ro
 - **Apartment block** (spawn, south). A 4–6 storey modular block with balconies and a shared entrance.
 - **Beginner ring**: Bakery (Baker) and the community farm with a barn (Farmer). Both are right outside the apartment door.
 - **Elementary ring**: General store (Shopkeeper) and Clinic (Doctor).
-- **Town square**: fountain, benches, trees, lamps, flower beds and a notice board. The Café (Barista) opens onto it, and the Gossip lives in a house on the square and usually sits on "their" bench.
+- **Town square**: fountain, benches, trees, lamps, flower beds and a notice board. The Café (Barista) opens onto it, and Rossip lives in a house on the square and usually sits on "their" bench.
 - **Town Hall** (Mayor) closes the north side of the square, by the bridge. Its board holds the daily requests.
 - **River** crosses the whole map, with one stone bridge and a fishing dock. The Elder often fishes on the dock.
 - **Hill** across the river: Library (Librarian) and the Elder's cottage.
@@ -201,7 +201,7 @@ Currency: **coins** (🪙). Prices are deliberately round and small, so beginner
 ### 5.3 Foraging and finding things
 
 - Daily spawns: flowers, mushrooms, shells and pebbles by the river, berries, and lost items (glasses, a letter, a hat).
-- Lost items belong to NPCs. The Gossip gives cryptic hints in the target language ("I saw something shiny near the bridge…"). Returning an item earns friendship.
+- Lost items belong to NPCs. Rossip gives cryptic hints in the target language ("I saw something shiny near the bridge…"). Returning an item earns friendship.
 - **Labelled world objects**: hovering any interactable object shows its target-language word, reading and audio, and one click saves it to the notebook.
 
 ### 5.4 Eating, drinking and cooking
@@ -259,7 +259,7 @@ Every NPC is reachable at every level ([NPC doc § progression](hellovalley-vill
 
 ```
 effectiveLevel = clamp(playerLevel + npcTierOffset, A1, C2)
-npcTierOffset:  Baker/Farmer −1 · Shopkeeper/Doctor 0 · Barista/Gossip 0
+npcTierOffset:  Baker/Farmer −1 · Shopkeeper/Doctor 0 · Barista/Rossip 0
                 Mayor +½ · Librarian/Elder +1
 ```
 
@@ -352,7 +352,7 @@ The cast, personalities, signature phrases, voices and relationships are defined
 
 - **Per-player NPC memory** (Firestore `users/{uid}/npcMemory/{npcId}`): a summary of at most 120 words in the native language (for example "Lia likes rye bread, struggles with numbers, promised to bring eggs"), plus key facts, last-seen date and hearts. It is compacted on-device after every conversation, with cloud fallback.
 - **Friendship**: 0–10 hearts. It rises through conversation quality (as judged by the LLM within limits), gifts (each NPC has liked and disliked items), completed requests and daily greetings, and decays slightly after 7 days without contact.
-- **Shared village memory** (Gossip and Elder only): a server-side rolling log of *public game events* per shard and globally. Examples: "a player caught a golden carp", "the bakery sold out", "Kenji (6D) decorated with 20 plants". There is no private chat content. Players can opt out of being named. The Gossip turns events into rumours (sometimes exaggerated), and the Elder turns them into legends.
+- **Shared village memory** (Rossip and Elder only): a server-side rolling log of *public game events* per shard and globally. Examples: "a player caught a golden carp", "the bakery sold out", "Kenji (6D) decorated with 20 plants". There is no private chat content. Players can opt out of being named. Rossip turns events into rumours (sometimes exaggerated), and the Elder turns them into legends.
 - **NPC relationships** from the NPC doc show up in barks and dialogue (for example, the Librarian correcting the Mayor's notice-board posts).
 
 ### 8.3 Ambient life

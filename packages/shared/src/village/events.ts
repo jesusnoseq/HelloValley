@@ -2,7 +2,7 @@ import { z } from "zod";
 import { getFish } from "../data/fish";
 import { getForage } from "../data/forage";
 import { getLostItem as lostItemDef } from "../forage/lost";
-import { getNpc, NpcIdSchema, type NpcId } from "../data/npcs";
+import { npcEnglishReference, NpcIdSchema, type NpcId } from "../data/npcs";
 import { RARITIES, type Rarity } from "../data/rarity";
 import { PLACE_IDS, type PlaceId } from "../data/world";
 import { parseQuestId } from "../quests/board";
@@ -132,10 +132,10 @@ export function newsSeed(e: VillageEventRecord, now: number): string {
     }
     case "lost_returned": {
       const item = lostItemDef(e.payload.itemId);
-      return `${who} found the ${getNpc(e.payload.owner).englishName}'s lost ${lower(item?.englishName ?? "thing")} and gave it back (${t}).`;
+      return `${who} found ${npcEnglishReference(e.payload.owner)}'s lost ${lower(item?.englishName ?? "thing")} and gave it back (${t}).`;
     }
     case "request_done":
-      return `${who} ${QUEST_VERBS[e.payload.kind]} the ${getNpc(e.payload.npcId).englishName} (${t}).`;
+      return `${who} ${QUEST_VERBS[e.payload.kind]} ${npcEnglishReference(e.payload.npcId)} (${t}).`;
   }
 }
 

@@ -1,6 +1,6 @@
 {
   "id": "gossip_house",
-  "name": "Gossip's house",
+  "name": "Rossip's house",
   "footprint": { "w": 4, "d": 3 },
   "floors": 2,
   "variant": 0,

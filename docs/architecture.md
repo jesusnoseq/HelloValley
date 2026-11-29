@@ -137,7 +137,7 @@ Model IDs live in one place (`shared/src/ai/models.ts`), and templates name thei
 | Opener personalisation | hybrid | `ONLY_ON_DEVICE` | Use the cached opener as is |
 | **NPC dialogue turn** | template chat (`npc-turn`) | cloud | Canned lines + "the NPC is busy, come back later" |
 | **TTS** | `generateContent` with `responseModalities: [AUDIO]` | cloud | On-device Kokoro voice (§5.4), then text only with a 🔇 badge |
-| Gossip rumours / Elder legends | inside the Gossip and Elder turns (the server passes recent events as template variables) | cloud | No news |
+| Rossip's rumours / Elder's legends | inside Rossip's and the Elder's turns (the server passes recent events as template variables) | cloud | No news |
 | Shared content (openers, barks, labels, intro) | seeding tool | cloud | Per-player generation on a cache miss |
 
 Every hybrid task is one prompt with a small JSON answer. The schema is passed both as `inCloudParams.generationConfig.responseSchema` and as `onDeviceParams.promptOptions.responseConstraint`. The answer is validated with zod and retried once. The prompts are in [npc-runtime.md §On-device](prompts/npc-runtime.md).
@@ -319,7 +319,7 @@ These replace the parts of GDD §9.1–9.2, §8.2, §9.4 and the build plan (M01
 | Server is hosted on Cloud Run | One Fly.io Machine |
 | Server-side cache of TTS and lines, with signed URLs | Shared cache is admin-seeded only. Play-time content is cached per player in IndexedDB |
 | Server-side AI moderation | Server blocklist + on-device checks on the sender and reader sides |
-| Village rumours and legends batch job | Generated inside the Gossip and Elder turns from events the server supplies. Build plan M31: the server's periodic batch is deterministic (no model): it picks the newsworthy events and writes them as English seeds (`npc:context.news`), which the model retells as rumours or legends in the turn |
+| Village rumours and legends batch job | Generated inside Rossip's and the Elder's turns from events the server supplies. Build plan M31: the server's periodic batch is deterministic (no model): it picks the newsworthy events and writes them as English seeds (`npc:context.news`), which the model retells as rumours or legends in the turn |
 | Server per-user AI budgets | AI Logic per-user RPM limit + App Check + project quotas, plus server `turnId` limits |
 
 ## 12. Open questions

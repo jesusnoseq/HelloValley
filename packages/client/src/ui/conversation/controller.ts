@@ -4,7 +4,7 @@ import {
   type NpcLocator,
   type ConversationTelemetry,
   emptyTelemetry,
-  getNpc,
+  npcEnglishReference,
   type ItemId,
   type LostItemId,
   type InputMethod,
@@ -261,7 +261,7 @@ export class ConversationController {
     const ms = this.deps.checkTimeoutMs ?? CHECK_TIMEOUT_MS;
     const helpers = await timeout(this.deps.helpers(), ms);
     if (!helpers) return none;
-    const listener = `the ${getNpc(ctx.npcId).englishName.toLowerCase()}`;
+    const listener = npcEnglishReference(ctx.npcId);
     const [detected, grammar] = await Promise.all([
       timeout(helpers.detectLanguage(text), ms),
       timeout(helpers.grammarFeedback({ text, nativeLang: ctx.nativeLang, targetLang: ctx.lang, level: ctx.playerLevel, listener }), ms),

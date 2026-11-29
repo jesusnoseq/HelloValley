@@ -263,7 +263,7 @@ export const NPCS = [
   },
   {
     id: "gossip",
-    englishName: "Gossip",
+    englishName: "Rossip",
     building: "gossip_house",
     progression: "intermediate",
     tierOffset: 0,
@@ -325,6 +325,12 @@ export function getNpc(id: NpcId): NpcDef;
 export function getNpc(id: string): NpcDef | undefined;
 export function getNpc(id: string): NpcDef | undefined {
   return BY_ID.get(id);
+}
+
+/** Refer to villagers by name or, for those named by their role, by title. */
+export function npcEnglishReference(id: NpcId): string {
+  const { englishName } = getNpc(id);
+  return id === "gossip" ? englishName : `the ${englishName}`;
 }
 
 export type NpcRelationshipKind = "rivals" | "secret_crush" | "bickering" | "enemies" | "friends" | "corrects";

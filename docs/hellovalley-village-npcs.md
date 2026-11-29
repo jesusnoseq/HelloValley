@@ -4,7 +4,7 @@
 
 A cozy, Stardew Valley-inspired language-learning village with **seven buildings and nine NPCs**. Each character has a recognizable, slightly exaggerated personality, distinctive speaking habits and personal contradictions. Think cozy RPG meets sitcom.
 
-Each building has one person in charge. Two additional villagers, the Gossip and the Elder, have no dedicated business.
+Each building has one person in charge. Two additional villagers, Rossip and the Elder, have no dedicated business.
 
 ## Village residents and locations
 
@@ -17,7 +17,7 @@ Each building has one person in charge. Two additional villagers, the Gossip and
 | Mayor | Town hall | Overenthusiastic, ambitious, dramatic and obsessed with village festivals. Turns every minor inconvenience into an official matter. | Formal, exaggerated, unnecessarily elaborate. |
 | Librarian | Library | Introverted, intelligent, pedantic and extremely curious. Corrects everyone's grammar. Secretly loves ridiculous romance novels. | Precise, sophisticated, educational. |
 | Doctor | Clinic | Rational, responsible, strict and chronically exhausted. Constantly complains that nobody follows their advice. | Calm, analytical, instructional. |
-| Gossip | Village resident | Nosy, theatrical, extremely sociable and incapable of keeping a secret. Somehow knows everything before everyone else. | Fast, expressive, full of questions and rumours. |
+| Rossip | Village resident | Nosy, theatrical, extremely sociable and incapable of keeping a secret. Somehow knows everything before everyone else. | Fast, expressive, full of questions and rumours. |
 | Elder | Village resident | Wise, nostalgic, eccentric and mischievous. Tells long stories that may or may not be true. Enjoys confusing younger villagers. | Slow, poetic, full of proverbs and idioms. |
 
 ## Signature phrases
@@ -31,7 +31,7 @@ Each building has one person in charge. Two additional villagers, the Gossip and
 | Mayor | “This is a matter of great importance to our village!” |
 | Librarian | “Technically, that's not what that word means.” |
 | Doctor | “Have you been sleeping properly? Don't lie to me.” |
-| Gossip | “Promise you won't tell anyone, but...” |
+| Rossip | “Promise you won't tell anyone, but...” |
 | Elder | “Ah, that reminds me of the summer of '72...” |
 
 ## Voice and speaking tone (TTS)
@@ -47,7 +47,7 @@ Voices are generated with `gemini-3.8-flash-lite-tts` (requires the `v1beta` API
 | Mayor | Fenrir (Excitable) | Grandiose and theatrical, like a politician at a rally. Formal, over-articulated, dramatic emphasis on "important" words. | Medium-fast with dramatic slow-downs, wide pitch range | `<breath>`, `<short pause>` |
 | Librarian | Sadaltager (Knowledgeable) | Precise, refined and slightly pedantic. Crisp diction, measured, with a faintly superior tone when correcting someone. | Medium, clear, controlled | `<sigh>`, `<short pause>` |
 | Doctor | Schedar (Even) | Calm, tired and analytical. Even, instructional tone with weary exasperation when advice is ignored. | Medium-slow, low-mid, steady | `<sigh>`, `<breath>` |
-| Gossip | Sadachbia (Lively) | Breathless, conspiratorial and theatrical. Whispered asides, gasps and rising questions. | Very fast, high, big dynamic swings | `<breath>`, `<laugh>`, `<short pause>` |
+| Rossip | Sadachbia (Lively) | Breathless, conspiratorial and theatrical. Whispered asides, gasps and rising questions. | Very fast, high, big dynamic swings | `<breath>`, `<laugh>`, `<short pause>` |
 | Elder | Gacrux (Mature) | Slow, raspy storyteller with a mischievous twinkle. Poetic cadence, long pauses before punchlines, proverbs delivered like wisdom. | Slow, low, rhythmic | `<cough>`, `<laugh>`, `<short pause>` |
 
 **Language-level adaptation:** keep the same voice and `style` at every level. Lower difficulty should slow the pace slightly and use clearer enunciation, never flatten the personality.
@@ -67,8 +67,8 @@ Voices are generated with `gemini-3.8-flash-lite-tts` (requires the `v1beta` API
 - **Shopkeeper and Baker:** Friendly business rivalry.
 - **Barista and Librarian:** Secretly attracted to each other, but both are too proud to admit it.
 - **Farmer and Mayor:** Constantly arguing about unnecessary village projects.
-- **Doctor and Gossip:** Natural enemies because of patient confidentiality.
-- **Gossip and Elder:** Competing sources of village information, neither entirely reliable.
+- **Doctor and Rossip:** Natural enemies because of patient confidentiality.
+- **Rossip and Elder:** Competing sources of village information, neither entirely reliable.
 - **Baker and Farmer:** Long-time friends who care for each other without saying it.
 - **Librarian and Mayor:** The Librarian constantly corrects the Mayor's official announcements.
 
@@ -78,10 +78,10 @@ Voices are generated with `gemini-3.8-flash-lite-tts` (requires the `v1beta` API
 |---|---|
 | Beginner | Baker, Farmer |
 | Elementary | Shopkeeper, Doctor |
-| Intermediate | Barista, Gossip |
+| Intermediate | Barista, Rossip |
 | Upper intermediate | Mayor |
 | Advanced | Librarian, Elder |
 
-Every character should remain accessible at every language level, adapting their vocabulary and sentence complexity while preserving their personality. A beginner should be able to enjoy the Gossip's rumours just as much as an advanced learner.
+Every character should remain accessible at every language level, adapting their vocabulary and sentence complexity while preserving their personality. A beginner should be able to enjoy Rossip's rumours just as much as an advanced learner.
 
 The character's personality becomes part of the language-learning experience, rather than making the game feel like a collection of exercises disguised as an RPG.

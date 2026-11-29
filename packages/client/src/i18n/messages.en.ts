@@ -269,7 +269,7 @@ export const en = {
   "npc.name.mayor": "Mayor",
   "npc.name.librarian": "Librarian",
   "npc.name.doctor": "Doctor",
-  "npc.name.gossip": "Gossip",
+  "npc.name.gossip": "Rossip",
   "npc.name.elder": "Elder",
   "convo.talkHint": "Talk to the {name}",
   "convo.title": "Talking with the {name}",

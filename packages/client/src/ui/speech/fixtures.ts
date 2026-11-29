@@ -172,7 +172,7 @@ const INPUT: FixtureInput[] = [
     title: "Arabic",
     lang: "ar",
     nativeLang: "en",
-    speaker: "Gossip",
+    speaker: "Rossip",
     lines: [
       {
         text: "مرحبا! هل تريد قهوة؟",
