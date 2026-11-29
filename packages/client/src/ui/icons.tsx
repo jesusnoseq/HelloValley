@@ -49,3 +49,12 @@ export function MicIcon({ size = 20 }: { size?: number }) {
     </svg>
   );
 }
+
+/** A loading spinner: a three-quarter ring that turns (`.hv-spin`, still under reduced motion). */
+export function SpinnerIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg {...base} width={size} height={size} className="hv-spin">
+      <path d="M12 3a9 9 0 1 1-9 9" />
+    </svg>
+  );
+}

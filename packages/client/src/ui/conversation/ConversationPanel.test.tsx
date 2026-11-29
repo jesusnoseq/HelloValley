@@ -236,6 +236,48 @@ describe("conversation panel: a full shop conversation", () => {
   });
 });
 
+describe("conversation panel: waiting on the NPC", () => {
+  it("keeps the dots and holds the conversation buttons until the turn is in, and never waits for the voice", async () => {
+    const { ai, tts } = setup();
+    // The voice never arrives: the text and the conversation go on without it.
+    tts.clip.mockImplementation(() => new Promise(() => {}));
+    let finish: () => void = () => {};
+    const run = ai.run.bind(ai);
+    ai.run = async (input) => {
+      input.onText?.(["¿Qué quieres,"]);
+      await new Promise<void>((resolve) => (finish = resolve));
+      return run(input);
+    };
+    standAtBaker();
+    fireEvent.click(screen.getByRole("button", { name: /Talk to the Baker/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Talking with the Baker" });
+    await waitFor(() => expect(within(dialog).getAllByText("cariño").length).toBeGreaterThan(0));
+    // The opener's voice is loading: its buttons are in place, disabled, with the spinner.
+    expect((screen.getByRole("button", { name: "Loading the voice…" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Play the line again at 0.75× speed" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Play the line again" })).toBeNull();
+
+    const suggestions = within(screen.getByRole("group", { name: "Suggested replies" })).getAllByRole("button");
+    fireEvent.click(suggestions[0]!);
+    // Thinking: the streamed text shows with the dots after it, and the buttons wait.
+    await waitFor(() => expect(document.querySelector(".hv-msg__bubble--thinking")?.textContent).toContain("¿Qué quieres,"));
+    expect(document.querySelector(".hv-msg__bubble--thinking .hv-dots")).toBeTruthy();
+    for (const b of within(screen.getByRole("group", { name: "Suggested replies" })).getAllByRole("button")) expect(b.getAttribute("aria-disabled")).toBe("true");
+    const callsBefore = ai.calls.length;
+    fireEvent.click(within(screen.getByRole("group", { name: "Suggested replies" })).getAllByRole("button")[1]!);
+    expect(ai.calls.length).toBe(callsBefore);
+    // Typing ahead still works.
+    const input = screen.getByRole("textbox", { name: "Your reply in Spanish" });
+    expect((input as HTMLInputElement).disabled).toBe(false);
+
+    await act(async () => finish());
+    await waitFor(() => expect(document.querySelector(".hv-msg__bubble--thinking")).toBeNull());
+    // The reply is in while its voice is still loading; the buttons work again.
+    await waitFor(() => expect(within(screen.getByRole("group", { name: "Suggested replies" })).getAllByRole("button")[0]!.getAttribute("aria-disabled")).toBeNull());
+    expect((screen.getByRole("button", { name: "Loading the voice…" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
 describe("NPC profile card (build plan M24)", () => {
   it("shows the hearts and takes a gift", async () => {
     const { server } = setup(null, "A1", "baker", { hearts: 2.25, contact: { greeting: 0.25, decay: 0 }, lastSeen: Date.UTC(2026, 10, 20), inventory: [{ itemId: "butter", qty: 2 }, { itemId: "fishing_rod", qty: 1 }] });

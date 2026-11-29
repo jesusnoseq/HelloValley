@@ -195,10 +195,6 @@
   font-size: 12px;
 }
 
-.hv-voice--loading {
-  opacity: 0.6;
-}
-
 .hv-voice--muted {
   display: inline-flex;
   color: #6b6672;
@@ -223,8 +219,31 @@
   cursor: pointer;
 }
 
-.hv-voice__button:hover {
+.hv-voice__button:hover:not(:disabled) {
   background: #fff1dd;
+}
+
+/* While the clip loads the buttons are in place but greyed out (the text never waits). */
+.hv-voice__button:disabled {
+  cursor: default;
+  color: #8a8492;
+  background: #faf6ef;
+}
+
+.hv-spin {
+  animation: hv-spin 0.9s linear infinite;
+}
+
+@keyframes hv-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hv-spin {
+    animation-duration: 2.4s;
+  }
 }
 
 .hv-voice__button:focus-visible {

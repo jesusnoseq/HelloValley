@@ -87,6 +87,8 @@ export function ConversationPanel({ controller, tts, voice, speech, loadFont }: 
   const name = npcId ? t(npcNameKey(npcId)) : "";
   const language = context ? languageDisplayName(context.lang, locale, context.lang) : "";
   const canType = phase === "open" || phase === "thinking";
+  /** The NPC is answering: the line is not in yet, so its buttons wait (typing ahead still works). */
+  const busy = phase === "thinking";
 
   // Focus the reply box when the player can talk, unless focus is already somewhere in the panel.
   useEffect(() => {
@@ -191,7 +193,7 @@ export function ConversationPanel({ controller, tts, voice, speech, loadFont }: 
 
       {context && profileOpen ? (
         <div id={profileId}>
-          <NpcProfileCard context={context} name={name} controller={controller} gifting={state.gifting} canGive={phase === "open" || phase === "thinking" || phase === "ended"} />
+          <NpcProfileCard context={context} name={name} controller={controller} gifting={state.gifting} canGive={phase === "open" || phase === "thinking" || phase === "ended"} busy={busy} />
         </div>
       ) : null}
 
@@ -226,7 +228,7 @@ export function ConversationPanel({ controller, tts, voice, speech, loadFont }: 
           <span lang={context?.lang}>{t("convo.teach", { phrase: newest.teach.phrase })}</span>
           {newest.teach.meaning ? <span lang={context?.nativeLang}>({newest.teach.meaning})</span> : null}
           {canType ? (
-            <button type="button" onClick={() => fill(newest.teach!.phrase, newest.teach!.phrase)}>
+            <button type="button" disabled={busy} onClick={() => fill(newest.teach!.phrase, newest.teach!.phrase)}>
               {t("convo.teach.use")}
             </button>
           ) : null}
@@ -248,7 +250,7 @@ export function ConversationPanel({ controller, tts, voice, speech, loadFont }: 
       {canType ? (
         <>
           {state.style === "hint" && !state.hintShown && state.suggestions.length > 0 ? (
-            <button type="button" className="hv-convo__hint" onClick={() => controller.revealHint()}>
+            <button type="button" className="hv-convo__hint" disabled={busy} onClick={() => controller.revealHint()}>
               {t("convo.hint.show")}
             </button>
           ) : null}
@@ -263,7 +265,7 @@ export function ConversationPanel({ controller, tts, voice, speech, loadFont }: 
               label={t(state.style === "replies" ? "convo.suggestions" : "convo.starter")}
               lang={context?.lang}
               nativeLang={context?.nativeLang}
-              disabled={phase !== "open"}
+              disabled={busy}
               onPick={pickSuggestion}
               onLeave={() => input.current?.focus()}
             />
@@ -346,7 +348,7 @@ function Thread({ state, context, name, info, mode, controller, tts, voice, onCa
         if (item.kind === "card") {
           return (
             <li key={`c${item.card.id}`} className="hv-msg hv-msg--card">
-              <CardView card={item.card} name={name} coins={state.coins} controller={controller} onDone={onCardDone} />
+              <CardView card={item.card} name={name} coins={state.coins} controller={controller} busy={thinking} onDone={onCardDone} />
             </li>
           );
         }
@@ -393,18 +395,14 @@ function Thread({ state, context, name, info, mode, controller, tts, voice, onCa
         <li className="hv-msg hv-msg--npc">
           <span className="hv-msg__avatar" aria-hidden="true" />
           <div className="hv-msg__bubble hv-msg__bubble--thinking" role="status">
-            {streaming.length ? (
-              <span lang={context.lang}>{streaming.join(" ")}</span>
-            ) : (
-              <>
-                <span className="hv-dots" aria-hidden="true">
-                  <span />
-                  <span />
-                  <span />
-                </span>
-                <span className="hv-visually-hidden">{t("convo.thinking", { name })}</span>
-              </>
-            )}
+            {/* The dots stay until the whole turn is in (the streamed text may still change). */}
+            {streaming.length ? <span lang={context.lang}>{streaming.join(" ")}</span> : null}
+            <span className="hv-dots" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+            <span className="hv-visually-hidden">{t("convo.thinking", { name })}</span>
           </div>
         </li>
       ) : null}
@@ -528,7 +526,7 @@ function CheckChip({ state, controller, onDone }: { state: ConversationState; co
   );
 }
 
-function CardView({ card, name, coins, controller, onDone }: { card: Card; name: string; coins: number | null; controller: ConversationController; onDone: () => void }) {
+function CardView({ card, name, coins, controller, busy, onDone }: { card: Card; name: string; coins: number | null; controller: ConversationController; busy: boolean; onDone: () => void }) {
   const { t, locale } = useI18n();
   const labels = useLabelMap(controller.store.getState().context?.lang ?? null);
   const accept = useRef<HTMLButtonElement>(null);
@@ -605,10 +603,10 @@ function CardView({ card, name, coins, controller, onDone }: { card: Card; name:
       </span>
       {card.status === "open" ? (
         <>
-          <button ref={accept} type="button" onClick={() => void answer(true)}>
+          <button ref={accept} type="button" disabled={busy} onClick={() => void answer(true)}>
             {t(kind === "offer" ? "convo.trade.accept.offer" : "convo.trade.accept.buy")}
           </button>
-          <button type="button" onClick={() => void answer(false)}>
+          <button type="button" disabled={busy} onClick={() => void answer(false)}>
             {t("convo.trade.decline")}
           </button>
         </>

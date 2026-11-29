@@ -170,7 +170,9 @@
 
 .hv-msg__bubble--thinking {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 8px;
   min-height: 20px;
 }
 
@@ -348,9 +350,16 @@
   text-align: start;
 }
 
-.hv-suggestion > button:hover {
+.hv-suggestion > button:hover:not([aria-disabled="true"]) {
   background: #fff1dd;
   border-color: #f2c9a0;
+}
+
+/* While the NPC answers, the conversation's buttons wait (suggestions keep focus: aria-disabled). */
+.hv-suggestion > button[aria-disabled="true"],
+.hv-convo button:disabled:not(.hv-convo__send):not(.hv-voice__button) {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .hv-convo__hint {

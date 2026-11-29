@@ -3,8 +3,9 @@ import { TTS_SLOW_RATE } from "@hellovalley/shared";
 import { lazyTts } from "../../ai/client";
 import type { TtsClip, TtsLineRequest, TtsSpeaker } from "../../ai/tts";
 import { useI18n } from "../../i18n/I18nProvider";
-import { MutedIcon, SpeakerIcon } from "../icons";
+import { MutedIcon, SpeakerIcon, SpinnerIcon } from "../icons";
 import { type VoicePlayer, voicePlayer } from "./voicePlayer";
+import "./speech.css";
 
 export interface VoiceControlsProps {
   /** The line as shown; its audio is requested only after the text is on screen. */
@@ -20,7 +21,8 @@ type VoiceState = { status: "loading" } | { status: "ready"; clip: TtsClip } | {
 
 /**
  * The NPC voice for one line (build plan M22, GDD §6.1): a replay button and a 0.75× button that
- * replays slower on the client (no new generation), or a muted badge when there is no audio. The
+ * replays slower on the client (no new generation), or a muted badge when there is no audio. While
+ * the clip loads, both buttons show disabled with a spinner; the text never waits for it. The
  * parent renders the text first; the clip is fetched in an effect, after that render is on
  * screen, and played once when it arrives.
  */
@@ -50,9 +52,15 @@ export function VoiceControls({ line, autoPlay = true, tts = lazyTts, player = v
   }, [tts, player, autoPlay, key, npcId, lang, level, text, ttsTags, emotion, seeded]);
 
   if (state.status === "loading") {
+    // The buttons are already in place, disabled, so nothing moves when the clip arrives.
     return (
-      <span className="hv-voice hv-voice--loading" role="status" aria-label={t("speech.audio.loading")}>
-        …
+      <span className="hv-voice hv-voice--loading" aria-busy="true">
+        <button type="button" className="hv-voice__button" disabled aria-label={t("speech.audio.loading")} title={t("speech.audio.loading")}>
+          <SpinnerIcon />
+        </button>
+        <button type="button" className="hv-voice__button" disabled aria-label={t("speech.audio.slow")} title={t("speech.audio.slow")}>
+          {TTS_SLOW_RATE}×
+        </button>
       </span>
     );
   }

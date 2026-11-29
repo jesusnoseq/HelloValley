@@ -38,13 +38,20 @@ describe("VoiceControls", () => {
 
     // Text is on screen while the clip is still loading; nothing plays yet.
     expect(screen.getByTestId("text").textContent).toBe("¡Hola, cariño!");
-    expect(screen.getByRole("status", { name: "Loading the voice…" })).toBeTruthy();
+    // The buttons are already there, disabled, with the spinner in place of the speaker.
+    const loading = screen.getByRole("button", { name: "Loading the voice…" }) as HTMLButtonElement;
+    expect(loading.disabled).toBe(true);
+    expect(loading.querySelector("svg.hv-spin")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Play the line again at 0.75× speed" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(loading);
     expect(player.play).not.toHaveBeenCalled();
     expect(tts.clip).toHaveBeenCalledWith(expect.objectContaining({ npcId: "baker", lang: "es", level: "A1", text: "¡Hola, cariño!" }));
 
     await resolve({ ok: true, clip, source: "generated", hash: "h" });
     expect(player.play).toHaveBeenCalledTimes(1);
     expect(player.play).toHaveBeenLastCalledWith(clip, 1);
+    expect(screen.queryByRole("button", { name: "Loading the voice…" })).toBeNull();
+    expect((screen.getByRole("button", { name: "Play the line again" }) as HTMLButtonElement).disabled).toBe(false);
 
     fireEvent.click(screen.getByRole("button", { name: "Play the line again at 0.75× speed" }));
     expect(player.play).toHaveBeenLastCalledWith(clip, 0.75);
@@ -83,7 +90,7 @@ describe("VoiceControls", () => {
     expect(tts.clip).toHaveBeenCalledTimes(2);
     await resolve({ ok: true, clip, source: "generated", hash: "old" }, 0);
     expect(player.play).not.toHaveBeenCalled();
-    expect(screen.getByRole("status")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Loading the voice…" })).toBeTruthy();
     await resolve({ ok: true, clip, source: "generated", hash: "new" }, 1);
     expect(player.play).toHaveBeenCalledTimes(1);
   });

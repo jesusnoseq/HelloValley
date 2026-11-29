@@ -47,6 +47,8 @@ export interface NpcProfileCardProps {
   gifting: ItemId | null;
   /** The conversation is still going (gifts need it). */
   canGive: boolean;
+  /** The NPC is answering a line: the buttons wait for the turn to finish. */
+  busy?: boolean;
 }
 
 /**
@@ -57,7 +59,7 @@ export interface NpcProfileCardProps {
  * player found, to hand back for hearts. Build plan M31: on the Gossip's and the Elder's cards, the
  * village news setting (GDD §8.2: may they use the player's name in rumours and legends?).
  */
-export function NpcProfileCard({ context, name, controller, gifting, canGive }: NpcProfileCardProps) {
+export function NpcProfileCard({ context, name, controller, gifting, canGive, busy = false }: NpcProfileCardProps) {
   const { t, locale } = useI18n();
   const titleId = useId();
   const labels = useLabelMap(context.lang);
@@ -92,7 +94,7 @@ export function NpcProfileCard({ context, name, controller, gifting, canGive }: 
             <span>{t("convo.profile.nothingToGive")}</span>
           ) : (
             giftable.map((e) => (
-              <button key={e.itemId} type="button" disabled={gifting !== null} aria-busy={gifting === e.itemId || undefined} onClick={() => void controller.gift(e.itemId)}>
+              <button key={e.itemId} type="button" disabled={busy || gifting !== null} aria-busy={gifting === e.itemId || undefined} onClick={() => void controller.gift(e.itemId)}>
                 🎁 {itemName(e.itemId, labels)} ×{e.qty}
               </button>
             ))
@@ -103,7 +105,7 @@ export function NpcProfileCard({ context, name, controller, gifting, canGive }: 
         <div role="group" aria-label={t("convo.profile.return")} className="hv-profile__gifts">
           <span>{t("convo.profile.return")}:</span>
           {theirs.map((itemId) => (
-            <button key={itemId} type="button" disabled={gifting !== null} aria-busy={gifting === itemId || undefined} onClick={() => void controller.returnLost(itemId)}>
+            <button key={itemId} type="button" disabled={busy || gifting !== null} aria-busy={gifting === itemId || undefined} onClick={() => void controller.returnLost(itemId)}>
               ✨ {itemName(itemId, labels)}
             </button>
           ))}
