@@ -217,7 +217,7 @@ Currency: **coins** (🪙). Prices are deliberately round and small, so beginner
 
 - The Town Hall board shows 3 daily requests, written in the target language at the player's level. Example: "The Farmer needs 3 eggs delivered to the Bakery before 12:00."
 - NPCs also ask for favours directly in conversation (the `giveQuest` action).
-- Completing a request requires *understanding* it. Rewards are coins, friendship and sometimes furniture.
+- Completing a request or favour earns at least 25 coins, friendship and sometimes furniture. To complete it, the player needs to *understand* it.
 
 ### 5.6 Inventory
 

@@ -36,7 +36,11 @@ export const NPC_TURN_JSON_SCHEMA: AiJsonSchema = obj(
         ["text", "translation", "tokens"],
       ),
     },
-    suggestedReplies: { type: "array", items: obj({ text: s(), reading: s(), translation: s() }, ["text", "translation"]) },
+    suggestedReplies: {
+      type: "array",
+      description: "What the player could say back to the NPC next, in the player's voice (never the NPC's)",
+      items: obj({ text: s(), reading: s(), translation: s() }, ["text", "translation"]),
+    },
     correction: obj({ original: s(), better: s(), note: s() }, []),
     teach: obj({ phrase: s(), reading: s(), meaning: s() }, ["phrase"]),
     actions: {

@@ -67,6 +67,13 @@ language-learning game. Stay in character at all times.
 Return ONLY JSON matching the schema: lines (with tokens, readings and translations into
 {{native}}), suggestedReplies (in {{target}}, {{num_suggestions}} items, with {{native}}
 translations), optional correction/teach, actions.
+
+suggestedReplies are NOT your lines. They are what the PLAYER ({{player_name}}) could say back
+to you next, written from the player's point of view: "I" is the player, "you" is you,
+{{npc_name}}. They answer or react to your last line (for example, if you ask "Do you want
+bread?", suggest "Yes, please!" or "How much is it?", never "Here is your bread"). Never write
+them in your own voice, never use your signature phrases, and never address the player by name
+in them. Keep them at level {{effective_level}} and make each one a different, natural option.
 ```
 
 ### 1.1 User message per turn
@@ -130,6 +137,7 @@ Input method: {{"suggested reply" | "typed" | "spoken"}}
     },
     "suggestedReplies": {
       "type": "array", "maxItems": 3,
+      "description": "What the player could say back to the NPC next, in the player's voice (never the NPC's)",
       "items": {
         "type": "object", "required": ["text", "translation"],
         "properties": { "text": { "type": "string" }, "reading": { "type": "string" }, "translation": { "type": "string" } }

@@ -95,10 +95,11 @@ describe("quest templates (catalog)", () => {
     expect(getQuestTemplate("eggs_to_bakery")?.target).toEqual({ kind: "deliver", itemId: "egg", qty: 3, to: "baker", by: "12:00" });
   });
 
-  it("pays more than the items are worth, plus a heart with the requester", () => {
+  it("pays at least 25 coins and more than the items are worth, plus a heart with the requester", () => {
     for (const t of QUEST_TEMPLATES) {
       const reward = baseQuestReward(t);
       expect(reward.hearts).toBe(QUEST_COMPLETION_HEARTS);
+      expect(reward.coins, t.id).toBeGreaterThanOrEqual(25);
       const target = t.target as { itemId?: string; qty: number };
       const worth = target.itemId ? (ITEMS[target.itemId as keyof typeof ITEMS].basePrice ?? 0) * target.qty : 0;
       expect(reward.coins, t.id).toBeGreaterThan(worth);

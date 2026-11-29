@@ -91,7 +91,7 @@ describe("quest layer (build plan M30)", () => {
     expect(screen.getByText("entregar")).toBeTruthy();
     expect(screen.getByText("panadera")).toBeTruthy();
     expect(screen.getAllByText("Before 12:00").length).toBeGreaterThan(0);
-    expect(screen.getByText(/Reward: 14 coins, \+1 ♥ with the Farmer/)).toBeTruthy();
+    expect(screen.getByText(/Reward: 25 coins, \+1 ♥ with the Farmer/)).toBeTruthy();
     // No notice for the fish request: the quest card still carries the details.
     expect((await screen.findAllByText("The notice can't be read right now. The details are below.")).length).toBe(2);
     // Accept only on open requests.
@@ -116,8 +116,8 @@ describe("quest layer (build plan M30)", () => {
     fireEvent.keyDown(window, { code: "Escape" });
     expect(store.getState().logOpen).toBe(false);
 
-    act(() => store.setState({ last: { questId: "q7-bake_bread", action: "complete", ok: true, via: "auto", reward: { coins: 12, hearts: 1 }, coins: 30, hearts: 2 } }));
-    expect(screen.getByText("Request done! +12 coins, +1 ♥ with the Baker")).toBeTruthy();
+    act(() => store.setState({ last: { questId: "q7-bake_bread", action: "complete", ok: true, via: "auto", reward: { coins: 25, hearts: 1 }, coins: 43, hearts: 2 } }));
+    expect(screen.getByText("Request done! +25 coins, +1 ♥ with the Baker")).toBeTruthy();
     act(() => store.setState({ last: { questId: "q7-eggs_to_bakery", action: "accept", ok: false, reason: "too_far" } }));
     expect(screen.getByText("Walk up to the notice board.")).toBeTruthy();
   });

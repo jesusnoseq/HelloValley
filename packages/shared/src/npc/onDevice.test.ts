@@ -26,6 +26,13 @@ describe("on-device NPC turn prompt", () => {
     expect(buildOnDeviceNpcTurnPrompt(source, request)).not.toMatch(/Conversation so far/);
   });
 
+  it("asks for suggested replies in the player's voice, not the NPC's", () => {
+    const request = buildNpcTurnRequest(npcContextFixture({ lang: "es", playerLevel: "A1" }), player, [], "Hola", "typed");
+    const prompt = buildOnDeviceNpcTurnPrompt(source, request);
+    expect(prompt).toMatch(/suggestedReplies are NOT your lines\. They are what the PLAYER \("Lia"\) could say back/);
+    expect(NPC_TURN_JSON_SCHEMA.properties!.suggestedReplies!.description).toMatch(/player's voice/);
+  });
+
   it("asks for the same fields as the template's output schema", () => {
     const { frontmatter } = splitDotprompt(source);
     for (const field of Object.keys(NPC_TURN_JSON_SCHEMA.properties!)) expect(frontmatter).toMatch(new RegExp(String.raw`^ {4}${field}\??(\(object\))?:`, "m"));

@@ -120,8 +120,9 @@ export function questNpcs(t: Pick<QuestTemplate, "giver" | "target">): NpcId[] {
 export const questQty = (t: Pick<QuestTemplate, "target">) => t.target.qty;
 
 // ---------------------------------------------------------------------------------------------
-// Rewards (my numbers): always a little more than the items are worth, so a request is worth doing.
+// Rewards: at least 25 coins, and more for requests whose item value and base pay exceed that.
 
+const QUEST_MIN_COINS = 25;
 /** Coins on top of the items' value. */
 export const QUEST_BASE_COINS: Readonly<Record<QuestKind, number>> = { deliver: 8, fetch: 6, catch: 10, cook: 12, find: 6 };
 /** What "any fish" counts as when valuing a catch request. */
@@ -143,7 +144,9 @@ function unitValue(target: QuestTarget): number {
 
 /** The coins and hearts a template pays (the board may add a bonus item, quests/board.ts). */
 export function baseQuestReward(t: Pick<QuestTemplate, "target">): QuestReward {
-  return { coins: QUEST_BASE_COINS[t.target.kind] + unitValue(t.target) * t.target.qty, hearts: QUEST_COMPLETION_HEARTS };
+  const { target } = t;
+  const coins = Math.max(QUEST_MIN_COINS, QUEST_BASE_COINS[target.kind] + unitValue(target) * target.qty);
+  return { coins, hearts: QUEST_COMPLETION_HEARTS };
 }
 
 // ---------------------------------------------------------------------------------------------
