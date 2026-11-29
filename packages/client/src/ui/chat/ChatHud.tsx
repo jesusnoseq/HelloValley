@@ -26,7 +26,8 @@ const panel: CSSProperties = {
   ...surface,
   position: "fixed",
   left: 12,
-  bottom: 12,
+  // Above the notebook button (bottom-left, ui/notebook/notebook.css), which would cover the chat's own buttons.
+  bottom: 52,
   width: "min(360px, calc(100vw - 24px))",
   padding: "8px 10px",
   display: "grid",

@@ -196,6 +196,20 @@ describe("chat session (M18)", () => {
     expect(chat.store.getState().lines).toHaveLength(CHAT_LOG_MAX);
     expect(chat.store.getState().lines[0]!.id).toBe("m5");
   });
+
+  it("does not let a stalled client check hold a line back (the server check still runs)", async () => {
+    const never = () => new Promise<never>(() => undefined);
+    const stalled: ChatModeration = { checkOutgoing: never, checkIncoming: never };
+    const chat = createChatSession({ translator: stubTranslator, moderation: stalled, moderationTimeoutMs: 5 });
+    const { room, sent, deliver } = fakeRoom();
+    chat.attach(room);
+    expect(await chat.send("hello", "en")).toBe("sent");
+    expect(sent).toEqual([[ClientMessage.Chat, { text: "hello", lang: "en" }]]);
+    deliver(ServerMessage.ChatMessage, line());
+    expect(chat.store.getState().lines[0]!.flagged).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(chat.store.getState().lines[0]!.flagged).toBe(false);
+  });
 });
 
 describe("cached translator", () => {

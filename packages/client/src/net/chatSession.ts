@@ -90,11 +90,31 @@ export const CHAT_LOG_MAX = 100;
 
 export type SendResult = "sent" | "flagged" | "empty" | "offline";
 
+/**
+ * How long a client moderation check may take before the line goes on without it (ms, my number).
+ * The client checks are soft extras on top of the server's mandatory check; a slow first Gemini
+ * Nano session (or a stalled cloud call) must not hold a line back from the people nearby.
+ */
+export const CHAT_MODERATION_TIMEOUT_MS = 2500;
+
+const NOT_FLAGGED = { flagged: false } as const;
+
+/** The verdict, or "not flagged" when the check fails or takes longer than `ms`. */
+function checkWithin<T>(check: Promise<T | typeof NOT_FLAGGED>, ms: number): Promise<T | typeof NOT_FLAGGED> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<typeof NOT_FLAGGED>((resolve) => {
+    timer = setTimeout(() => resolve(NOT_FLAGGED), ms);
+  });
+  return Promise.race([check.catch(() => NOT_FLAGGED), late]).finally(() => clearTimeout(timer));
+}
+
 export interface ChatDeps {
   translator: Translator;
   moderation: ChatModeration;
   /** Client clock (ms), for bubble timing. */
   now?: () => number;
+  /** Deadline for each client moderation check (default CHAT_MODERATION_TIMEOUT_MS). */
+  moderationTimeoutMs?: number;
 }
 
 export interface ChatSession {
@@ -122,6 +142,7 @@ const ORIGINAL_PLAN = (lang: string): ChatDisplayPlan => ({ shownLang: lang, tra
 
 export function createChatSession(deps: ChatDeps): ChatSession {
   const now = deps.now ?? (() => Date.now());
+  const moderationTimeoutMs = deps.moderationTimeoutMs ?? CHAT_MODERATION_TIMEOUT_MS;
   const store = createStore<ChatState>()(() => ({ lines: [], muted: [], blocked: [], typing: false, notice: null, reader: null, online: false }));
   let room: Room | null = null;
 
@@ -152,10 +173,7 @@ export function createChatSession(deps: ChatDeps): ChatSession {
     };
     store.setState((s) => ({ lines: [...s.lines, line].slice(-CHAT_LOG_MAX) }));
     if (!own) {
-      deps.moderation
-        .checkIncoming(m.text, m.lang)
-        .catch(() => ({ flagged: false }) as const)
-        .then((v) => update(m.id, () => ({ flagged: v.flagged })));
+      void checkWithin(deps.moderation.checkIncoming(m.text, m.lang), moderationTimeoutMs).then((v) => update(m.id, () => ({ flagged: v.flagged })));
     }
     if (plan.translateTo) {
       void deps.translator.translate({ messageId: m.id, text: m.text, from: m.lang, to: plan.translateTo }).then((r) =>
@@ -199,7 +217,7 @@ export function createChatSession(deps: ChatDeps): ChatSession {
       if (!trimmed) return "empty";
       if (!room?.connection.isOpen) return "offline";
       if (!force) {
-        const verdict = await deps.moderation.checkOutgoing(trimmed, lang).catch(() => ({ flagged: false }) as const);
+        const verdict = await checkWithin(deps.moderation.checkOutgoing(trimmed, lang), moderationTimeoutMs);
         if (verdict.flagged) return "flagged";
       }
       const message: ChatSendMessage = { text: trimmed, lang };
