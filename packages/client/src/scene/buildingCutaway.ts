@@ -2,6 +2,13 @@ import { type MeshStandardMaterial, Vector4 } from "three";
 
 export const BUILDING_OCCLUDER = "buildingOccluder";
 
+/**
+ * How much nearer the camera than the avatar's feet (metres, on the ground plane) a building
+ * surface must be before it is cut. Covers the body's depth and a doorway recess, so the wall
+ * the player stands against is never opened.
+ */
+const CUTAWAY_DEPTH_MARGIN_M = 0.35;
+
 /** World-space feet (xyz) and standing height (w). Zero height disables the cutaway. */
 export type BuildingCutaway = { value: Vector4 };
 
@@ -37,13 +44,15 @@ export function cutawayMaterial(source: MeshStandardMaterial, player: BuildingCu
         }`)
       .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
         if (cutawayPlayer.w > 0.0 ${masked ? "&& vCutawayMask > 0.5" : ""}) {
-          // In the isometric view, world up projects onto view Y and also changes depth.
-          // Compare with the avatar at the same screen height so walls behind it stay solid.
-          vec2 up = viewMatrix[1].yz;
-          float height = clamp(vCutawayOffset.y / up.x, 0.0, cutawayPlayer.w);
-          if (vCutawayOffset.z > up.y * height - 0.25) {
-            vec2 fromBody = vCutawayOffset.xy - vec2(0.0, up.x * height);
-            float edge = length(fromBody);
+          // World up in view space. A surface hides the avatar only when it stands between the
+          // avatar and the camera on the ground plane: walls behind the avatar stay solid at any
+          // height, so the hole opens only while a building really covers the player.
+          vec3 up = viewMatrix[1].xyz;
+          vec3 toward = vec3(0.0, 0.0, 1.0) - up.z * up;
+          float nearer = dot(vCutawayOffset, toward) * inversesqrt(max(dot(toward, toward), 1e-4));
+          if (nearer > ${CUTAWAY_DEPTH_MARGIN_M.toFixed(2)}) {
+            float height = clamp(dot(vCutawayOffset.xy, up.xy) / max(dot(up.xy, up.xy), 1e-4), 0.0, cutawayPlayer.w);
+            float edge = length(vCutawayOffset.xy - up.xy * height);
             if (edge < 0.70 && smoothstep(0.50, 0.70, edge) < cutawayDither(gl_FragCoord.xy)) discard;
           }
         }`);
