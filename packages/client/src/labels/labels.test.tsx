@@ -39,6 +39,22 @@ describe("label source (seeded cache/labels/{lang}, then per-player generation)"
     expect(generate).toHaveBeenCalledTimes(Math.ceil((LABEL_KEYS.length - 2) / WORLD_LABELS_BATCH));
   });
 
+  it("starts from the voice pack's labels, which the seeded document overrides, and generates nothing when the pack is whole", async () => {
+    const generate = generator();
+    const whole = Object.fromEntries(LABEL_KEYS.map((k) => [k, { word: `pack:${k}` }]));
+    const pack = vi.fn(async () => whole);
+    const seeded = vi.fn(async () => ({ "item.bread": { word: "pan" } }));
+    const load = await createLabelSource({ seeded, pack, generate }).load("es");
+    expect(load.complete).toBe(true);
+    expect(load.labels["item.milk"]).toEqual({ word: "pack:item.milk" });
+    expect(load.labels["item.bread"]).toEqual({ word: "pan" });
+    expect(pack).toHaveBeenCalledWith("es");
+    expect(generate).not.toHaveBeenCalled();
+    // A failing pack is a miss.
+    const fallback = await createLabelSource({ seeded: async () => null, pack: () => Promise.reject(new Error("x")), generate }).load("es");
+    expect(fallback.labels["item.milk"]).toEqual({ word: "es:milk" });
+  });
+
   it("keeps a partial result and retries the failed batches later", async () => {
     let now = 0;
     let fail = true;

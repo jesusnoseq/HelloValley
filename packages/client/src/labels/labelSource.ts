@@ -14,6 +14,8 @@ import type { TaskResult } from "../ai/hybrid";
  * World labels for one target language (build plan M25, GDD §6.5, architecture §5.2 / §6.3):
  *
  * 1. the session's memory map;
+ * 1b. the bundled voice pack's labels (`assets/voice/{lang}/labels.json`, featured languages),
+ *    whose words have packed clips;
  * 2. the seeded `cache/labels/{lang}` document, written only by the admin seeding tool
  *    (`tools/seed/seed-labels.ts`);
  * 3. keys the seeded document lacks are generated for this player only, in batches, with the
@@ -35,6 +37,8 @@ export type LabelMap = Readonly<Record<string, LabelText>>;
 export interface LabelDeps {
   /** The seeded document for a language, or null (a miss, offline, no sign-in). Never throws. */
   seeded(lang: string): Promise<CachedLabels | null>;
+  /** The bundled voice pack's labels for a language, or null. Never throws. */
+  pack?: (lang: string) => Promise<CachedLabels | null>;
   generate(input: WorldLabelsPromptInput): Promise<TaskResult<WorldLabelsResponse>>;
   now?: () => number;
 }
@@ -72,9 +76,11 @@ export function createLabelSource(deps: LabelDeps): LabelSource {
     const prev = partial.get(lang);
     const labels: Record<string, LabelText> = { ...(prev?.labels ?? {}) };
     if (!prev) {
+      const packed = deps.pack ? await deps.pack(lang).catch(() => null) : null;
+      for (const [key, value] of Object.entries(packed ?? {})) labels[key] = value;
       const seeded = await deps.seeded(lang).catch(() => null);
       for (const [key, value] of Object.entries(seeded ?? {})) labels[key] = value;
-      if (seeded) progress(lang, labels);
+      if (seeded || packed) progress(lang, labels);
     }
     const missing = LABEL_KEYS.filter((k) => !labels[k]);
     for (let i = 0; i < missing.length; i += WORLD_LABELS_BATCH) {

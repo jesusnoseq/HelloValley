@@ -41,6 +41,7 @@
     "seed:barks": "tsx tools/seed/seed-barks.ts",
     "seed:quests": "tsx tools/seed/seed-quests.ts",
     "seed:ambient": "tsx tools/seed/seed-ambient.ts",
+    "voice:pack": "tsx --env-file-if-exists=.env.voice tools/seed/voice-pack.ts",
     "admin:claim": "tsx tools/admin/set-admin-claim.ts",
     "test:blender": "python -B -m unittest discover -s tools/blender/tests -t tools/blender",
     "perf:measure": "node scripts/perf-measure.mjs",

@@ -18,6 +18,7 @@ import { createQuestNotices, type QuestNotices } from "./questNotices";
 import { createNpcTurnRunner, type NpcTurnRunner } from "./templates";
 import { hybridTranslator, type Translator } from "./translate";
 import { createTts, TTS_IDB_MAX_CLIPS, type TtsSpeaker } from "./tts";
+import { createVoicePackReader } from "./voicePack";
 import { createSeededTtsReader } from "./ttsSeeded";
 import { localTts } from "./localTts";
 import { doc, getDoc } from "firebase/firestore";
@@ -48,6 +49,7 @@ const templates: typeof cloudTemplates = routeLog
   : cloudTemplates;
 const ttsPort = createFirebaseTtsPort(getAi);
 const seededTts = createSeededTtsReader(db, storage);
+const voicePack = createVoicePackReader();
 const cloudEnabled = aiCloudEnabled(firebaseConfig.options);
 /** Build plan M38: the active template ids from Remote Config (the bundled ones until it answers). */
 const templateIds = createTemplateIds(cloudEnabled ? remoteConfigLoader(firebaseApp) : null);
@@ -125,7 +127,7 @@ export function openers(): Openers {
 }
 
 /**
- * NPC voices (build plan M22): memory, seeded `cache/tts`, then the player's own IndexedDB
+ * NPC voices (build plan M22): memory, the bundled voice pack, seeded `cache/tts`, then the player's own IndexedDB
  * (`hv-tts-{uid}`), then Gemini TTS, then the on-device Kokoro voice when the cloud cannot voice
  * the line (a used-up budget, a failed call). Before sign-in clips stay in memory (and seeded
  * clips are not readable: Storage needs a signed-in user).
@@ -137,13 +139,14 @@ export function tts(): TtsSpeaker {
     budget,
     persistent: uid ? createIdbStore(uid, TTS_IDB_MAX_CLIPS, undefined, "hv-tts") : null,
     seeded: uid ? seededTts : null,
+    pack: voicePack,
     local: (request) => localTts.synthesize(request),
   });
   return ttsInstance;
 }
 
 /**
- * World labels (build plan M25): seeded `cache/labels/{lang}` (readable once signed in), then the
+ * World labels (build plan M25): the bundled voice pack's labels, seeded `cache/labels/{lang}` (readable once signed in), then the
  * player's own generation of the missing keys through the hybrid `worldLabels` task.
  */
 export function labels(): LabelSource {
@@ -154,6 +157,7 @@ export function labels(): LabelSource {
           return { exists: snap.exists(), data: snap.data() };
         })
       : async () => null,
+    pack: (lang) => voicePack.labels(lang),
     generate: (input) => hybrid().worldLabels(input),
   });
   return labelInstance;

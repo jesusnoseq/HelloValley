@@ -128,6 +128,28 @@ describe("seeded clips", () => {
   });
 });
 
+describe("voice pack", () => {
+  const packClip: TtsClip = { mime: "audio/ogg", data: new Uint8Array(200).buffer, durationMs: 420 };
+
+  it("serves packed clips before anything else, with the NPC's voice, even signed out", async () => {
+    const pack = { clip: vi.fn(async () => packClip) };
+    const { tts, port } = make({ pack, persistent: null, cloudEnabled: false });
+    const r = await tts.clip(line());
+    expect(r).toMatchObject({ ok: true, source: "pack", clip: packClip });
+    expect(pack.clip).toHaveBeenCalledWith("es", await sha256Hex(buildTtsRequest(line())!.keyMaterial), "Sulafat");
+    expect(port).not.toHaveBeenCalled();
+    expect(await tts.clip(line())).toMatchObject({ source: "memory" });
+    expect(pack.clip).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls through on a pack miss or a failing reader", async () => {
+    const miss = make({ pack: { clip: async () => null } });
+    expect(await miss.tts.clip(line())).toMatchObject({ source: "generated" });
+    const broken = make({ pack: { clip: () => Promise.reject(new Error("x")) } });
+    expect(await broken.tts.clip(line())).toMatchObject({ source: "generated" });
+  });
+});
+
 describe("fallbacks", () => {
   it("is unavailable without a cloud backend, with no call", async () => {
     const { tts, port } = make({ cloudEnabled: false });
@@ -199,8 +221,8 @@ describe("on-device fallback voice", () => {
     expect(charge).not.toHaveBeenCalled();
     expect(local).toHaveBeenCalledWith(buildLocalTtsRequest(line()));
     expect(local.mock.calls[0]![0]).toMatchObject({ voiceId: "ef_dora", text: "¡Hola, cariño!" });
-    // Local clips stay out of the player's IndexedDB: the cloud voice replaces them later.
-    expect(persistent.data.size).toBe(0);
+    // Kept in the player's IndexedDB under the local key, apart from the cloud clip.
+    expect([...persistent.data.keys()]).toEqual([await sha256Hex(buildLocalTtsRequest(line())!.keyMaterial)]);
     expect(logs).toEqual([expect.stringMatching(/^tts: generated on device [0-9a-f]{12}$/)]);
   });
 
@@ -210,6 +232,15 @@ describe("on-device fallback voice", () => {
     await tts.clip(line());
     expect(await tts.clip(line())).toMatchObject({ ok: true, source: "memory" });
     expect(local).toHaveBeenCalledTimes(1);
+  });
+
+  it("replays a local clip from IndexedDB in the next session without synthesizing again", async () => {
+    const first = make({ local: localPort(), ...spent(false) });
+    await first.tts.clip(line());
+    const local = localPort();
+    const next = createTts({ port: mockPort().port, cloudEnabled: false, persistent: first.persistent, local, log: () => {} });
+    expect(await next.clip(line())).toMatchObject({ ok: true, source: "idb" });
+    expect(local).not.toHaveBeenCalled();
   });
 
   it("goes back to the cloud voice once the budget allows it", async () => {
