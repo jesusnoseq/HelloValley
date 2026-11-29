@@ -75,9 +75,11 @@ export function IsoCamera({
     const camera = state.camera as OrthographicCamera;
     const { cameraStep, zoomLevel } = dioramaStore.getState();
     const targetYaw = yawForStep(cameraStep);
-    // A conversation eases in on the pair (build plan M23); the zoom level comes back after it.
+    // A conversation eases in on the pair (build plan M23), never out from a closer zoom level;
+    // the zoom level comes back after it.
     const talk = cameraRig.talk;
-    const targetHeight = talk?.viewHeight ?? viewHeight ?? ZOOM_LEVELS[zoomLevel]!.viewHeight;
+    const levelHeight = viewHeight ?? ZOOM_LEVELS[zoomLevel]!.viewHeight;
+    const targetHeight = talk ? Math.min(talk.viewHeight, levelHeight) : levelHeight;
     const focus = talk?.target ?? cameraRig.follow ?? target;
     const current = (eased.current ??= { yaw: targetYaw, viewHeight: targetHeight, x: focus[0], y: focus[1], z: focus[2] });
     // Reduced motion (build plan M37): no easing, the camera cuts to its new yaw, zoom and focus.

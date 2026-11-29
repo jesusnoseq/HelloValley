@@ -70,7 +70,7 @@ const initialBuilding = query.get("b");
  * Dev-only building gallery (`/dev/buildings`, build plan M10 acceptance): all 10 recipes
  * assembled from the active style kit, with a style switcher (the hook for the M32–M34 kits),
  * a single-building view and the M09 camera and lighting controls. Query parameters:
- * `?b=bakery&style=european&t=0.85&speed=0&zoom=1&step=0&fx=0`.
+ * `?b=bakery&style=european&t=0.85&speed=0&zoom=3&step=0&fx=0`.
  */
 export function BuildingGallery() {
   const style = useDiorama((s) => s.style);

@@ -127,7 +127,7 @@ const pathLength = (p: readonly Vec2[]) => p.slice(1).reduce((n, q, k) => n + Ma
  * perf HUD, camera focus on any place (or the whole-town overview), the walkability grid overlay,
  * and click-to-path: a click on the ground runs A* from the spawn point. M12 adds a weather picker
  * (the shared schedule, or a pinned sun / rain / fog). Query parameters:
- * `?focus=overview|spawn|<place>&style=european&nav=1&t=0.2&speed=0&zoom=1&step=0&fx=0&weather=rain`.
+ * `?focus=overview|spawn|<place>&style=european&nav=1&t=0.2&speed=0&zoom=3&step=0&fx=0&weather=rain`.
  */
 export function TownView() {
   const style = useDiorama((st) => st.style);

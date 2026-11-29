@@ -22,7 +22,7 @@ const SPEEDS = [0, 1, 20, 120] as const;
 
 /**
  * Optional query parameters for repeatable views (screenshots, perf comparisons):
- * `?t=0.875&speed=0&step=1&zoom=0&fx=0`.
+ * `?t=0.875&speed=0&step=1&zoom=2&fx=0`.
  */
 function applyQuery(search: string) {
   const q = new URLSearchParams(search);

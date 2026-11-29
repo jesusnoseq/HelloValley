@@ -192,7 +192,7 @@ async function main() {
     for (const style of STYLES) {
       for (const [view, query] of [
         ["overview", "focus=overview"],
-        ["square, far zoom", "focus=town_square&zoom=2"],
+        ["square, far zoom", "focus=town_square&zoom=4"],
       ]) {
         const page = await openPage(9333, `http://127.0.0.1:5199/dev/town?style=${style}&speed=0&t=0.2&${query}`);
         await sleep(waitS * 1000);

@@ -18,7 +18,7 @@ npm run perf:browser   # docs/perf/browser-report.json (headless Chrome: load me
 with a GPU that can be driven (the run is unattended; headless Chrome renders WebGL with
 SwiftShader on the CPU, at 0–1 fps for the town, which says nothing about a GPU). The 60 fps
 target on Iris Xe / M1 is therefore **unverified** and listed in `pending.md` (M37). To capture it:
-open `/dev/town?style=<style>&focus=town_square&zoom=2` in `npm run dev` on the target laptop at
+open `/dev/town?style=<style>&focus=town_square&zoom=4` in `npm run dev` on the target laptop at
 1920×1080, read the perf HUD (fps, worst frame, draw calls, triangles) for each style, and with
 `fx=0` for the low-quality setting; add the numbers to the table below.
 

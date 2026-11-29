@@ -24,7 +24,7 @@ export interface CameraRig {
 
 export const cameraRig: CameraRig = { follow: null, snap: false, target: [0, 0, 0], yaw: Math.PI / 4, talk: null };
 
-/** View height (metres) of the conversation close-up, a little closer than the nearest zoom level. */
+/** View height (metres) of the conversation close-up, a little closer than the default zoom level (IsoCamera keeps a closer one). */
 export const TALK_VIEW_HEIGHT = 7.5;
 
 /** Easing rate (1/s) of the camera following the player. */

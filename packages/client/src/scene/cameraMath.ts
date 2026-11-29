@@ -1,6 +1,6 @@
 /**
  * Pure camera math for the isometric diorama (GDD §7.1): an orthographic camera at about 35° pitch
- * and 45° yaw that rotates in 90° steps (Q/E) and zooms between three levels (scroll wheel), with
+ * and 45° yaw that rotates in 90° steps (Q/E) and zooms between five levels (scroll wheel), with
  * frame-rate independent easing. No three.js here so it can be unit tested in Node.
  */
 
@@ -19,18 +19,23 @@ export const CAMERA_NEAR = 0.1;
 export const CAMERA_FAR = 200;
 
 export interface ZoomLevel {
-  id: "near" | "mid" | "far";
+  id: "closest" | "closer" | "near" | "mid" | "far";
   /** World metres visible from the bottom to the top of the canvas. */
   viewHeight: number;
 }
 
-/** Three zoom levels, nearest first. A building (2–5 storeys at 3 m) fills "near". */
+/**
+ * Five zoom levels, nearest first, each about 1.6–1.7× the one before. A building (2–5 storeys at
+ * 3 m) fills "near", the default; "closer" and "closest" frame the player and the street around them.
+ */
 export const ZOOM_LEVELS: readonly ZoomLevel[] = [
+  { id: "closest", viewHeight: 4.5 },
+  { id: "closer", viewHeight: 7 },
   { id: "near", viewHeight: 11 },
   { id: "mid", viewHeight: 19 },
   { id: "far", viewHeight: 32 },
 ];
-export const DEFAULT_ZOOM_LEVEL = 1;
+export const DEFAULT_ZOOM_LEVEL = 2;
 
 /** Easing rates in 1/s for `damp`: higher settles faster (about 99 % after 4.6 / rate seconds). */
 export const ROTATION_DAMPING = 7;
@@ -111,7 +116,7 @@ export interface WheelStepperOptions {
 
 /**
  * Turns a stream of wheel events into discrete zoom steps: a mouse notch is one step, and a long
- * trackpad swipe is one step instead of jumping straight through all three levels.
+ * trackpad swipe is one step instead of jumping straight through all the levels.
  */
 export class WheelStepper {
   private readonly threshold: number;

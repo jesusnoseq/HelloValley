@@ -100,7 +100,7 @@ const fakeSave: SaveAppearance = async (request) => {
  * Dev-only play page (`/dev/play`, build plan M13): the world with the local player and no
  * sign-in. WASD / arrows walk (Shift runs), click the ground to walk there, click a building or
  * walk into its door to go inside; Q/E rotate, the wheel zooms. Query parameters:
- * `?space=bakery` (`&spot=counter`) or `?at=library` (start point), `&t=0.2&speed=0&zoom=1&step=0&fx=0`, and for
+ * `?space=bakery` (`&spot=counter`) or `?at=library` (start point), `&t=0.2&speed=0&zoom=3&step=0&fx=0`, and for
  * the M15 avatar `&name=Lia` and `&save=offline`. In the apartment, F at the mirror edits the look;
  * 1–5 play emotes. In the apartment, Decorate opens furniture placement mode (M17, a local layout:
  * no server); in town, F at the intercom beside the apartment block door opens the (empty) panel.

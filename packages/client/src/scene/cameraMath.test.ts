@@ -36,21 +36,23 @@ describe("rotation steps", () => {
 });
 
 describe("zoom levels", () => {
-  it("has three levels ordered near to far, defaulting to the middle", () => {
-    expect(ZOOM_LEVELS).toHaveLength(3);
+  it("has five levels ordered near to far, defaulting to the middle one (\"near\")", () => {
+    expect(ZOOM_LEVELS).toHaveLength(5);
     for (let i = 1; i < ZOOM_LEVELS.length; i++) {
       expect(ZOOM_LEVELS[i]!.viewHeight).toBeGreaterThan(ZOOM_LEVELS[i - 1]!.viewHeight);
     }
-    expect(DEFAULT_ZOOM_LEVEL).toBe(1);
+    expect(DEFAULT_ZOOM_LEVEL).toBe(2);
+    expect(ZOOM_LEVELS[DEFAULT_ZOOM_LEVEL]!.id).toBe("near");
   });
 
   it("steps one level per notch and clamps at both ends", () => {
-    expect(stepZoomLevel(1, -1)).toBe(0);
-    expect(stepZoomLevel(1, 1)).toBe(2);
+    const last = ZOOM_LEVELS.length - 1;
+    expect(stepZoomLevel(2, -1)).toBe(1);
+    expect(stepZoomLevel(2, 1)).toBe(3);
     expect(stepZoomLevel(0, -1)).toBe(0);
-    expect(stepZoomLevel(2, 1)).toBe(2);
-    expect(stepZoomLevel(1, 250)).toBe(2);
-    expect(stepZoomLevel(1, 0)).toBe(1);
+    expect(stepZoomLevel(last, 1)).toBe(last);
+    expect(stepZoomLevel(2, 250)).toBe(3);
+    expect(stepZoomLevel(2, 0)).toBe(2);
   });
 
   it("converts a visible height into pixels per metre", () => {
