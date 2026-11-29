@@ -244,7 +244,6 @@ function Wizard({
                   onChange={() => setDraft({ ...draft, selfAssessment: a.id })}
                 />
                 <span>{t(`level.${a.id}`)}</span>
-                <span className="hv-onb-cefr">{a.level}</span>
               </label>
             ))}
           </fieldset>

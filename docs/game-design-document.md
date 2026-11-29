@@ -116,7 +116,7 @@ All customization can be changed later in the apartment mirror, which is also a 
 
 ### 4.1 Town layout: the "difficulty road"
 
-The town is a compact diorama (about 120 × 90 m). Buildings line one winding road, from easy (near home) to hard (far side of the river). The difficulty of each building is shown on its sign as 1–5 leaves.
+The town is a compact diorama (about 120 × 90 m). Buildings line one winding road, from easy (near home) to hard (far side of the river). Each building has a signpost showing an icon of what it is. Difficulty is never shown to the player: no leaves, levels or CEFR codes anywhere in the UI.
 
 ```
                     ┌──────────── HILL ─────────────┐

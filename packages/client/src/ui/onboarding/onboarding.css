@@ -247,12 +247,6 @@ body:has(.hv-onb) {
   color: var(--ink-soft);
 }
 
-.hv-onb-cefr {
-  margin-left: auto;
-  font-size: 13px;
-  color: var(--ink-soft);
-}
-
 /* Character creation */
 
 .hv-onb-character {

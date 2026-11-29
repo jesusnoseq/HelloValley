@@ -168,11 +168,7 @@ export function ConversationPanel({ controller, tts, voice, speech, loadFont }: 
           <h2 id={titleId} className="hv-convo__title">
             {t("convo.title", { name })}
           </h2>
-          {context ? (
-            <span className="hv-convo__lang">
-              {language} · {context.effectiveLevel}
-            </span>
-          ) : null}
+          {context ? <span className="hv-convo__lang">{language}</span> : null}
         </div>
         {context && script.toggle ? <ScriptToggle lang={context.lang} mode={script.mode} script={script.info.script} /> : null}
         {state.coins !== null ? <span className="hv-convo__coins">🪙 {t("convo.coins", { coins: String(state.coins) })}</span> : null}

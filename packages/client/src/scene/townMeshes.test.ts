@@ -5,7 +5,8 @@ import { Box3, Frustum, Matrix4, OrthographicCamera, Texture } from "three";
 import { describe, expect, it } from "vitest";
 import { difficultySigns, isPlantModule, SPAWN_POINT, STYLE_IDS, TERRAIN_TOP, TERRAIN_Y, TOWN_BOUNDS, TOWN_CENTER, TOWN_D, TOWN_W, townGrassTufts, townPlaces, townRenderPlan } from "@hellovalley/shared";
 import { CAMERA_FAR, CAMERA_NEAR, CAMERA_PITCH_DEG, cameraOffset, degToRad, yawForStep, ZOOM_LEVELS } from "./cameraMath";
-import { leafOffsets } from "./DifficultySigns";
+import { SIGN_BOARD, signpostIcons } from "./Signposts";
+import { iconCell, signIconsGeometry } from "./SignIcons";
 import { DRAW_CALL_BUDGET, estimateDrawCalls, TOWN_DRAW_CALLS_WITH_HEADROOM, TOWN_TRIANGLES_WITH_HEADROOM } from "./drawCalls";
 import { crowdDrawItems, planCrowd } from "./crowdPlan";
 import { createKitLoader } from "./kitLoader";
@@ -108,10 +109,38 @@ describe("town scene helpers", () => {
     expect(g.boundingBox!.max.z).toBe(TOWN_BOUNDS[3]);
   });
 
-  it("centres the leaves on the difficulty boards", () => {
-    expect(leafOffsets(1)).toEqual([0]);
-    expect(leafOffsets(5).reduce((a, b) => a + b, 0)).toBeCloseTo(0);
-    expect(difficultySigns().map((s) => s.leaves)).toContain(5);
+  it("shows the building icon on both faces of each signpost", () => {
+    const signs = difficultySigns();
+    const icons = signpostIcons(signs);
+    expect(icons).toHaveLength(signs.length * 2);
+    signs.forEach((s, i) => {
+      const [front, back] = [icons[i * 2]!, icons[i * 2 + 1]!];
+      expect(front.icon).toBe(s.icon);
+      expect(back.icon).toBe(s.icon);
+      // Opposite faces, both on the board and within reach of the post.
+      expect(front.normal[0] + back.normal[0]).toBeCloseTo(0);
+      expect(front.normal[2] + back.normal[2]).toBeCloseTo(0);
+      for (const p of [front, back]) {
+        expect(p.position[1]).toBe(SIGN_BOARD.centreY);
+        expect(Math.hypot(p.position[0] - s.position[0], p.position[2] - s.position[1])).toBeLessThan(SIGN_BOARD.w / 2);
+      }
+    });
+  });
+
+  it("merges sign icons into one quad each with UVs inside the icon's atlas cell", () => {
+    const icons = signpostIcons(difficultySigns());
+    const g = signIconsGeometry(icons);
+    expect(g.getAttribute("position").count).toBe(icons.length * 4);
+    expect(g.index!.count).toBe(icons.length * 6);
+    const uv = g.getAttribute("uv");
+    icons.forEach((s, i) => {
+      const [u0, v0, u1, v1] = iconCell(s.icon);
+      for (let k = 0; k < 4; k++) {
+        expect([u0, u1]).toContain(uv.getX(i * 4 + k));
+        expect([v0, v1]).toContain(uv.getY(i * 4 + k));
+      }
+    });
+    expect(iconCell("bread")).not.toEqual(iconCell("home"));
   });
 
   it("fits the whole town in the overview", () => {

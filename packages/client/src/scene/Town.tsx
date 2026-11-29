@@ -4,7 +4,7 @@ import { type BatchedMesh, BufferAttribute, BufferGeometry, type Material, type 
 import { COMMON_KIT_ID, difficultySigns, isPlantModule, type StyleId, TOWN_BOUNDS, townRenderPlan } from "@hellovalley/shared";
 import { useDiorama } from "../state/dioramaStore";
 import { type BuildingCutaway, cutawayMaterial } from "./buildingCutaway";
-import { DifficultySigns } from "./DifficultySigns";
+import { Signposts } from "./Signposts";
 import type { DrawItem } from "./drawCalls";
 import { type KitLoader, kitLoader, type LoadedKit } from "./kitLoader";
 import { SignIcons } from "./SignIcons";
@@ -191,8 +191,8 @@ export function townDrawItems(common: TownLayer, style: TownLayer, vegetation: V
   }
   if (vegetation && vegetation.instances.length > 0) items.push({ label: "vegetation", castShadow: true });
   for (const v of style.vegetation) if (v.batch.instances.length > 0) items.push({ label: `vegetation ${v.kit}`, castShadow: true });
-  for (const icon of new Set(style.signs.map((s) => s.icon))) items.push({ label: `sign icon ${icon}`, castShadow: false });
-  items.push({ label: "difficulty sign posts", castShadow: true }, { label: "difficulty sign leaves", castShadow: false });
+  if (style.signs.length > 0) items.push({ label: "sign icons", castShadow: false });
+  items.push({ label: "signposts", castShadow: true }, { label: "signpost icons", castShadow: false });
   items.push({ label: "rain", castShadow: false });
   return items;
 }
@@ -210,7 +210,7 @@ export interface TownProps {
  * The whole town (GDD §4.1, build plan M11): merged terrain and nature chunks from the common kit
  * with the river shader on their water (M12), the swaying vegetation batch, the ten buildings and
  * street furniture in the active style kit, the props the style dresses differently (M34), shop
- * sign icons, the leaf difficulty signs, and the valley's mountains round it all (valleyMeshes.ts),
+ * sign icons, the signposts with building icons, and the valley's mountains round it all (valleyMeshes.ts),
  * whose firs sway with the town's plants. Switching the style swaps only the
  * style layer; the old one stays on screen until the new one is built.
  */
@@ -242,7 +242,7 @@ export function Town({ style, loader, visible = true, cutaway }: TownProps) {
           <SignIcons signs={styled.layer.signs} cutaway={cutaway} />
         </>
       ) : null}
-      <DifficultySigns signs={signs} />
+      <Signposts signs={signs} />
     </group>
   );
 }

@@ -1,3 +1,4 @@
+import type { SignIcon } from "../buildings/modules";
 import { buildingRecipe } from "../buildings/recipes";
 import { type BuildingRecipeId, facadeRow, rotateXZ } from "../buildings/schema";
 import type { ForageZone } from "../data/forage";
@@ -120,6 +121,8 @@ export interface TownBuilding extends TownPlacement {
    * (default: beside the door, 1 m out).
    */
   sign?: Vec2;
+  /** Icon on the difficulty sign (default: the icon of the recipe's hanging shop sign). */
+  icon?: SignIcon;
 }
 
 /**
@@ -136,10 +139,10 @@ export const TOWN_BUILDINGS: readonly TownBuilding[] = [
   { id: "general_store", at: [33, 66], rot: 1, leaves: 2, sign: [4.3, 1] },
   { id: "clinic", at: [43, 63], rot: 1, leaves: 2, sign: [0.3, 2.6] },
   { id: "cafe", at: [26, 45], rot: 1, leaves: 3, sign: [4.2, 0.9] },
-  { id: "gossip_house", at: [51, 48], rot: 1, leaves: 3, sign: [3.8, 1.8] },
+  { id: "gossip_house", at: [51, 48], rot: 1, leaves: 3, sign: [3.8, 1.8], icon: "teapot" },
   { id: "town_hall", at: [33, 38], rot: 1, leaves: 4, sign: [0.3, 1] },
   { id: "library", at: [31, 17], rot: 1, leaves: 5 },
-  { id: "elder_cottage", at: [44, 17], rot: 1, leaves: 5, sign: [0.3, 2.6] },
+  { id: "elder_cottage", at: [44, 17], rot: 1, leaves: 5, sign: [0.3, 2.6], icon: "home" },
 ];
 
 export function townBuilding(id: BuildingRecipeId): TownBuilding {
@@ -194,6 +197,8 @@ export function townDoors(): TownDoor[] {
 export interface DifficultySign {
   building: BuildingRecipeId;
   leaves: Exclude<Leaves, 0>;
+  /** What the building is, so the sign reads without its name. */
+  icon: SignIcon;
   /** Foot of the post, and the direction the board faces (the building's front). */
   position: Vec2;
   rot: number;
@@ -202,6 +207,11 @@ export interface DifficultySign {
 /** Half-size of the area a difficulty sign post blocks. */
 export const SIGN_POST_HALF_M = 0.2;
 
+/** A building's icon: its own, else its hanging shop sign's, else a house. */
+export function buildingIcon(b: TownBuilding): SignIcon {
+  return b.icon ?? buildingRecipe(b.id).attachments.find((a) => a.module === "sign.hanging" && a.icon)?.icon ?? "home";
+}
+
 export function difficultySigns(): DifficultySign[] {
   const out: DifficultySign[] = [];
   for (const b of TOWN_BUILDINGS) {
@@ -209,7 +219,7 @@ export function difficultySigns(): DifficultySign[] {
     const slot = facadeRow(buildingRecipe(b.id), "front", 0).indexOf("wall.door");
     if (slot < 0) continue;
     const local: Vec2 = b.sign ?? [slot + 1.5 + 1.3, 1];
-    out.push({ building: b.id, leaves: b.leaves, position: toTown(b, local), rot: b.rot });
+    out.push({ building: b.id, leaves: b.leaves, icon: buildingIcon(b), position: toTown(b, local), rot: b.rot });
   }
   return out;
 }

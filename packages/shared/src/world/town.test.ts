@@ -151,6 +151,12 @@ describe("town layout", () => {
 
   it("puts one difficulty sign by each ranked building, clear of buildings and on land", () => {
     const signs = difficultySigns();
+    // Each sign shows its own building's icon, matching the shop sign where there is one.
+    expect(new Set(signs.map((s) => s.icon)).size).toBe(signs.length);
+    for (const s of signs) {
+      const shop = buildingRecipe(s.building).attachments.find((a) => a.module === "sign.hanging")?.icon;
+      if (shop) expect(s.icon).toBe(shop);
+    }
     expect(signs.map((s) => s.building).sort()).toEqual(TOWN_BUILDINGS.filter((b) => b.leaves > 0).map((b) => b.id).sort());
     const others = townBlockers().filter((b) => b.kind !== "sign");
     for (const s of signs) {
