@@ -89,3 +89,14 @@ export function pcmToWav(pcm: Pcm16): Uint8Array<ArrayBuffer> {
 export function pcmDurationMs(pcm: Pcm16): number {
   return Math.round((pcm.data.length / 2 / pcm.sampleRate) * 1000);
 }
+
+/** Float samples in [-1, 1] (the on-device TTS output) as 16-bit little-endian PCM, clamped. */
+export function floatToPcm16(samples: Float32Array, sampleRate: number): Pcm16 {
+  const data = new Uint8Array(samples.length * 2);
+  const view = new DataView(data.buffer);
+  for (let i = 0; i < samples.length; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]! || 0));
+    view.setInt16(i * 2, Math.round(s < 0 ? s * 0x8000 : s * 0x7fff), true);
+  }
+  return { sampleRate, data };
+}

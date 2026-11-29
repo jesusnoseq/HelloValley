@@ -1,4 +1,4 @@
-import { buildTtsRequest, type TtsRequest } from "@hellovalley/shared";
+import { buildLocalTtsRequest, buildTtsRequest, type LocalTtsRequest, type TtsRequest } from "@hellovalley/shared";
 import { describe, expect, it, vi } from "vitest";
 import { type PersistentStore, sha256Hex } from "./cache";
 import { pcmToWav } from "./pcm";
@@ -177,5 +177,73 @@ describe("fallbacks", () => {
     persistent.data.set(hash, { mime: "audio/wav", data: "not bytes", durationMs: 1 });
     expect(await tts.clip(line())).toMatchObject({ source: "generated" });
     expect(port).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("on-device fallback voice", () => {
+  /** A local port that returns 0.25 s of audio at 24 kHz. */
+  const localPort = () => vi.fn(async (_request: LocalTtsRequest) => ({ samples: new Float32Array(6000).fill(0.2), sampleRateHz: 24_000 }));
+  const spent = (allowed: boolean) => {
+    const charge = vi.fn();
+    return { charge, budget: { allow: () => allowed, charge } };
+  };
+
+  it("voices the line locally when the TTS budget is used up, charging nothing", async () => {
+    const local = localPort();
+    const { budget, charge } = spent(false);
+    const { tts, port, persistent, logs } = make({ local, budget });
+    const r = await tts.clip(line());
+    expect(r).toMatchObject({ ok: true, source: "local" });
+    expect(r.ok && r.clip.durationMs).toBe(250);
+    expect(port).not.toHaveBeenCalled();
+    expect(charge).not.toHaveBeenCalled();
+    expect(local).toHaveBeenCalledWith(buildLocalTtsRequest(line()));
+    expect(local.mock.calls[0]![0]).toMatchObject({ voiceId: "ef_dora", text: "¡Hola, cariño!" });
+    // Local clips stay out of the player's IndexedDB: the cloud voice replaces them later.
+    expect(persistent.data.size).toBe(0);
+    expect(logs).toEqual([expect.stringMatching(/^tts: generated on device [0-9a-f]{12}$/)]);
+  });
+
+  it("replays a local clip from memory without synthesizing again", async () => {
+    const local = localPort();
+    const { tts } = make({ local, ...spent(false) });
+    await tts.clip(line());
+    expect(await tts.clip(line())).toMatchObject({ ok: true, source: "memory" });
+    expect(local).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes back to the cloud voice once the budget allows it", async () => {
+    const local = localPort();
+    let allowed = false;
+    const { tts, port } = make({ local, budget: { allow: () => allowed, charge: () => {} } });
+    expect(await tts.clip(line())).toMatchObject({ source: "local" });
+    allowed = true;
+    expect(await tts.clip(line())).toMatchObject({ source: "generated" });
+    expect(port).toHaveBeenCalledTimes(1);
+  });
+
+  it("voices the line locally when the cloud call fails or there is no cloud backend", async () => {
+    const failing = make({ local: localPort(), port: vi.fn().mockRejectedValue(new Error("400")) });
+    expect(await failing.tts.clip(line())).toMatchObject({ ok: true, source: "local" });
+    const offline = make({ local: localPort(), cloudEnabled: false });
+    expect(await offline.tts.clip(line())).toMatchObject({ ok: true, source: "local" });
+  });
+
+  it("keeps the old answer when the local voice cannot help", async () => {
+    const notReady = vi.fn(async () => null);
+    expect(await make({ local: notReady, ...spent(false) }).tts.clip(line())).toEqual({ ok: false, reason: "unavailable" });
+    const broken = vi.fn().mockRejectedValue(new Error("worker crashed"));
+    expect(await make({ local: broken, port: vi.fn().mockRejectedValue(new Error("x")) }).tts.clip(line())).toEqual({ ok: false, reason: "failed" });
+    // Kokoro does not speak German: no local call at all.
+    const local = localPort();
+    expect(await make({ local, ...spent(false) }).tts.clip(line({ lang: "de" }))).toEqual({ ok: false, reason: "unavailable" });
+    expect(local).not.toHaveBeenCalled();
+  });
+
+  it("is never used while the cloud voice works", async () => {
+    const local = localPort();
+    const { tts } = make({ local });
+    expect(await tts.clip(line())).toMatchObject({ source: "generated" });
+    expect(local).not.toHaveBeenCalled();
   });
 });

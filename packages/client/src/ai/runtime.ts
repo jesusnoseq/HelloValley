@@ -18,6 +18,7 @@ import { createNpcTurnRunner, type NpcTurnRunner } from "./templates";
 import { hybridTranslator, type Translator } from "./translate";
 import { createTts, TTS_IDB_MAX_CLIPS, type TtsSpeaker } from "./tts";
 import { createSeededTtsReader } from "./ttsSeeded";
+import { localTts } from "./localTts";
 import { doc, getDoc } from "firebase/firestore";
 import { createLabelSource, type LabelSource, seededLabelsReader } from "../labels/labelSource";
 import { FirestorePaths } from "@hellovalley/shared";
@@ -106,8 +107,9 @@ export function openers(): Openers {
 
 /**
  * NPC voices (build plan M22): memory, seeded `cache/tts`, then the player's own IndexedDB
- * (`hv-tts-{uid}`), then Gemini TTS. Before sign-in clips stay in memory (and seeded clips are
- * not readable: Storage needs a signed-in user).
+ * (`hv-tts-{uid}`), then Gemini TTS, then the on-device Kokoro voice when the cloud cannot voice
+ * the line (a used-up budget, a failed call). Before sign-in clips stay in memory (and seeded
+ * clips are not readable: Storage needs a signed-in user).
  */
 export function tts(): TtsSpeaker {
   ttsInstance ??= createTts({
@@ -116,6 +118,7 @@ export function tts(): TtsSpeaker {
     budget,
     persistent: uid ? createIdbStore(uid, TTS_IDB_MAX_CLIPS, undefined, "hv-tts") : null,
     seeded: uid ? seededTts : null,
+    local: (request) => localTts.synthesize(request),
   });
   return ttsInstance;
 }

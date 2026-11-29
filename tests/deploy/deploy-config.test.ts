@@ -130,6 +130,13 @@ describe("the Content-Security-Policy", () => {
     expect(directive("media-src")).toContain("blob:");
   });
 
+  it("allows the on-device TTS model download (Hugging Face and its *.hf.co CDN), nothing broader", () => {
+    expect(directive("connect-src")).toEqual(expect.arrayContaining(["https://huggingface.co", "https://*.hf.co"]));
+    expect(directive("connect-src")).not.toContain("https:");
+    // The MediaPipe Wasm loader is self-hosted, so script-src needs no CDN.
+    expect(directive("script-src")).not.toContain("https://cdn.jsdelivr.net");
+  });
+
   it("allows the game server on Fly.io (HTTPS and WebSocket) named in fly.toml", () => {
     expect(flyApp).toBeTruthy();
     expect(directive("connect-src")).toEqual(expect.arrayContaining([`https://${flyApp}.fly.dev`, `wss://${flyApp}.fly.dev`, "https://server.hellovalley.app", "wss://server.hellovalley.app"]));

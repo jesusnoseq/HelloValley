@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { base64ToBytes, decodeTtsAudio, parseWav, pcmDurationMs, pcmToWav, rateFromMime } from "./pcm";
+import { base64ToBytes, decodeTtsAudio, floatToPcm16, parseWav, pcmDurationMs, pcmToWav, rateFromMime } from "./pcm";
 
 const samples = new Uint8Array([1, 0, 2, 0, 3, 0, 4, 0]);
 
@@ -42,5 +42,16 @@ describe("TTS audio decoding", () => {
 
   it("measures duration", () => {
     expect(pcmDurationMs({ sampleRate: 24_000, data: new Uint8Array(48_000) })).toBe(1000);
+  });
+});
+
+describe("floatToPcm16", () => {
+  it("scales, clamps and keeps the rate", () => {
+    const pcm = floatToPcm16(new Float32Array([0, 1, -1, 0.5, 2, -3, Number.NaN]), 24_000);
+    const view = new DataView(pcm.data.buffer);
+    const samples = Array.from({ length: 7 }, (_, i) => view.getInt16(i * 2, true));
+    expect(samples).toEqual([0, 32767, -32768, 16384, 32767, -32768, 0]);
+    expect(pcm.sampleRate).toBe(24_000);
+    expect(pcmDurationMs(floatToPcm16(new Float32Array(12_000), 24_000))).toBe(500);
   });
 });

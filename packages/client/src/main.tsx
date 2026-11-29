@@ -1,6 +1,7 @@
 import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { localTts } from "./ai/localTts";
 import { applySettings, watchSystemMotion } from "./settings/settingsStore";
 import "./ui/theme.css";
 
@@ -34,4 +35,7 @@ if (import.meta.env.DEV && path === "/dev/characters") {
   void import("./dev/DioramaSandbox").then(({ DioramaSandbox }) => render(<DioramaSandbox />));
 } else {
   render(<App />);
+  // The on-device fallback voice: its model downloads in the background once the page is loaded
+  // and idle, never in the way of the first render or onboarding, and is cached after that.
+  void localTts.start();
 }

@@ -99,7 +99,8 @@ flowchart LR
 
 ```
 packages/client/src/
-  ai/          hybrid.ts (routing table, §5.2), templates.ts (NPC turn), tts.ts, cache.ts
+  ai/          hybrid.ts (routing table, §5.2), templates.ts (NPC turn), tts.ts, cache.ts,
+               localTts/ (on-device TTS fallback: model download, Web Worker, §5.4)
   net/         Colyseus client, HTTP client (attaches ID + App Check tokens)
   scene/       R3F diorama, kit loader, building assembler
   ui/          conversation panel, bubbles, notebook, inventory, onboarding
@@ -119,6 +120,7 @@ packages/client/src/
 | Cloud fallback for small tasks | `gemini-3.5-flash-lite` | Also the AI Logic default for hybrid `inCloudParams` |
 | On-device | Gemini Nano (Chrome 139+) | Single-turn prompts only, no tools, no templates |
 | TTS | `gemini-3.8-flash-tts` | Returns WAV (24 kHz, mono, 16-bit PCM) for unary requests |
+| TTS fallback (on-device) | Kokoro-82M (`litert-community/Kokoro-82M`, `kokoro_int8_fp16.litertlm`) | MediaPipe Text-to-Speech task (LiteRT, Wasm + WebGPU) in a Web Worker. 24 kHz float PCM. EN, ES, FR, IT, PT, HI, ZH-Hans and JA only. No style prompt, no inline tags |
 
 Model IDs live in one place (`shared/src/ai/models.ts`), and templates name their model in their frontmatter. Check that the voices and inline tags in [NPC doc § Voice](hellovalley-village-npcs.md#voice-and-speaking-tone-tts) work with the TTS model above before relying on them.
 
@@ -134,7 +136,7 @@ Model IDs live in one place (`shared/src/ai/models.ts`), and templates name thei
 | Conversation compaction + level signals | hybrid | `PREFER_ON_DEVICE` | Keep the previous summary |
 | Opener personalisation | hybrid | `ONLY_ON_DEVICE` | Use the cached opener as is |
 | **NPC dialogue turn** | template chat (`npc-turn`) | cloud | Canned lines + "the NPC is busy, come back later" |
-| **TTS** | `generateContent` with `responseModalities: [AUDIO]` | cloud | Text only, with a 🔇 badge |
+| **TTS** | `generateContent` with `responseModalities: [AUDIO]` | cloud | On-device Kokoro voice (§5.4), then text only with a 🔇 badge |
 | Gossip rumours / Elder legends | inside the Gossip and Elder turns (the server passes recent events as template variables) | cloud | No news |
 | Shared content (openers, barks, labels, intro) | seeding tool | cloud | Per-player generation on a cache miss |
 
@@ -181,7 +183,9 @@ sequenceDiagram
 1. The client hashes the line: `sha256(npcId, lang, level, text)`.
 2. If the line is seeded content, it is read from `cache/tts/{hash}`, which points to a Storage clip.
 3. Otherwise the client checks its IndexedDB cache. On a miss it calls the TTS model with the NPC's voice, plays the PCM through Web Audio, and stores the clip in IndexedDB.
-4. A1–A2 lines get a slower delivery through the style prompt. The 🐢 button replays at 0.75× on the client, with no new generation.
+4. If the cloud call cannot run or fails (the player's TTS budget is used up, there is no cloud backend, or the call errors), the line is voiced on the device by Kokoro-82M (step 5). Otherwise it stays text only with a 🔇 badge.
+5. **On-device fallback** (`client/src/ai/localTts/`, voice table in `shared/src/ai/localTts.ts`): the ~295 MB model file, pinned to a Hugging Face commit, starts downloading in the background once the page has loaded and the browser is idle. It is fetched at low priority in 16 MiB Range chunks into Cache Storage, so an interrupted download resumes at the next missing chunk. A Web Lock stops two tabs downloading it at once, and the download is skipped with Data Saver on or without enough storage. Once stored it is never downloaded again; other revisions are deleted. The engine (a module Web Worker running the MediaPipe Text-to-Speech task with WebGPU, or the CPU when there is no adapter) starts only when a line first needs it. NPCs get a Kokoro voice in their Gemini voice's register, and the plain line is spoken without style or tags. Local clips are kept in memory only, under their own key, so the Gemini voice replaces them once the budget allows. They cost no TTS budget. Languages Kokoro does not speak (German and most others) stay text only.
+6. A1–A2 lines get a slower delivery through the style prompt. The 🐢 button replays at 0.75× on the client, with no new generation.
 
 Text always appears before its audio.
 

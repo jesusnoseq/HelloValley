@@ -14,4 +14,7 @@ export default defineConfig({
   plugins: [react()],
   server: { host: "127.0.0.1", port: 5173, strictPort: true },
   build: { rolldownOptions: { output: { banner: ZOD_JITLESS_BANNER } } },
+  // The on-device TTS worker (`ai/localTts/worker.ts`) is a module worker: MediaPipe loads its
+  // ES-module Wasm loader with `import()`, which a classic (iife) worker cannot do.
+  worker: { format: "es" },
 });

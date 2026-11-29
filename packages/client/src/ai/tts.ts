@@ -1,7 +1,7 @@
-import { buildTtsRequest, estimateTtsSeconds, type TtsLine, type TtsRequest } from "@hellovalley/shared";
+import { buildLocalTtsRequest, buildTtsRequest, estimateTtsSeconds, type LocalTtsRequest, type TtsLine, type TtsRequest } from "@hellovalley/shared";
 import type { AiBudget } from "./budget";
 import { createLru, type PersistentStore, sha256Hex } from "./cache";
-import { decodeTtsAudio, pcmDurationMs, pcmToWav } from "./pcm";
+import { decodeTtsAudio, floatToPcm16, pcmDurationMs, pcmToWav } from "./pcm";
 
 /**
  * NPC voices (build plan M22, architecture §5.4). The client calls Gemini TTS through Firebase
@@ -12,11 +12,15 @@ import { decodeTtsAudio, pcmDurationMs, pcmToWav } from "./pcm";
  * 2. seeded content (openers, barks, labels, intro): `cache/tts/{hash}` → the Storage clip, which
  *    only the admin seeding tool writes (architecture §6.3);
  * 3. the player's own IndexedDB (`hv-tts-{uid}`);
- * 4. otherwise one TTS call; the clip goes to memory and IndexedDB, never to a shared cache.
+ * 4. otherwise one TTS call; the clip goes to memory and IndexedDB, never to a shared cache;
+ * 5. when step 4 cannot run or fails (a used-up TTS budget, build plan M36; no cloud backend; a
+ *    failed call), the on-device voice (Kokoro through MediaPipe, `localTts/`) once its model is
+ *    downloaded. A local clip is kept in memory only, under its own key, so the Gemini voice
+ *    takes over again when the budget allows.
  *
- * A failure is not cached and gives `{ok: false}`: the line stays text only, with a 🔇 badge.
- * So does a used-up TTS budget (build plan M36): only step 4 costs anything, so cached and seeded
- * clips still play; a generated clip is charged its real length.
+ * When nothing can voice the line it gives `{ok: false}` (not cached): the line stays text only,
+ * with a 🔇 badge. Only step 4 costs anything, so cached and seeded clips still play on a used-up
+ * budget; a generated clip is charged its real length, a local one nothing.
  * Text is always shown first; callers ask for audio after the text is on screen.
  */
 
@@ -41,7 +45,7 @@ export function isTtsClip(value: unknown): value is TtsClip {
   );
 }
 
-export type TtsSource = "memory" | "seeded" | "idb" | "generated";
+export type TtsSource = "memory" | "seeded" | "idb" | "generated" | "local";
 export type TtsResult = { ok: true; clip: TtsClip; source: TtsSource; hash: string } | { ok: false; reason: "unavailable" | "failed" };
 
 /** A line to voice; `seeded` marks shared content that may have a seeded clip. */
@@ -53,6 +57,9 @@ export interface TtsLineRequest extends TtsLine {
 export type TtsPort = (request: TtsRequest) => Promise<{ mime: string; data: Uint8Array }>;
 
 /** Reads a seeded clip (`cache/tts/{hash}` → Storage); null on a miss. Never throws. */
+/** On-device synthesis of a line (mono float samples), or null when it cannot run. */
+export type LocalTtsPort = (request: LocalTtsRequest) => Promise<{ samples: Float32Array; sampleRateHz: number } | null>;
+
 export interface SeededTtsReader {
   get(hash: string, voice: string): Promise<TtsClip | null>;
 }
@@ -73,6 +80,8 @@ export interface TtsDeps {
   warn?: (message: string, error: unknown) => void;
   /** The player's TTS seconds budget (build plan M36). */
   budget?: Pick<AiBudget, "allow" | "charge">;
+  /** The on-device fallback voice; absent or null for none. */
+  local?: LocalTtsPort | null;
 }
 
 /** Clips kept in memory per session (my number: a 5 s clip is about 240 kB). */
@@ -87,8 +96,30 @@ export function createTts(deps: TtsDeps): TtsSpeaker {
   const warn = deps.warn ?? ((m: string, e: unknown) => console.warn(m, e));
 
   const served = (clip: TtsClip, source: TtsSource, hash: string): TtsResult => {
-    log(`tts: ${source === "generated" ? "generated" : `served from cache (${source})`} ${hash.slice(0, 12)}`);
+    const what = source === "generated" ? "generated" : source === "local" ? "generated on device" : `served from cache (${source})`;
+    log(`tts: ${what} ${hash.slice(0, 12)}`);
     return { ok: true, clip, source, hash };
+  };
+
+  /** Step 5: the on-device voice, or `fallback` when it cannot voice the line. */
+  const speakLocally = async (line: TtsLineRequest, fallback: TtsResult): Promise<TtsResult> => {
+    if (!deps.local) return fallback;
+    const request = buildLocalTtsRequest(line);
+    if (!request) return fallback;
+    const hash = await sha256Hex(request.keyMaterial);
+    const hit = memory.get(hash);
+    if (hit) return served(hit, "memory", hash);
+    try {
+      const audio = await deps.local(request);
+      if (!audio || audio.samples.length === 0) return fallback;
+      const pcm = floatToPcm16(audio.samples, audio.sampleRateHz);
+      const clip: TtsClip = { mime: "audio/wav", data: pcmToWav(pcm).buffer, durationMs: pcmDurationMs(pcm) };
+      memory.set(hash, clip);
+      return served(clip, "local", hash);
+    } catch (error) {
+      warn("tts: on-device generation failed", error);
+      return fallback;
+    }
   };
 
   const load = async (line: TtsLineRequest, request: TtsRequest, hash: string): Promise<TtsResult> => {
@@ -106,14 +137,14 @@ export function createTts(deps: TtsDeps): TtsSpeaker {
         return served(stored, "idb", hash);
       }
     }
-    if (!deps.cloudEnabled) return { ok: false, reason: "unavailable" };
-    if (deps.budget && !deps.budget.allow("tts", estimateTtsSeconds(request.transcript))) return { ok: false, reason: "unavailable" };
+    if (!deps.cloudEnabled) return speakLocally(line, { ok: false, reason: "unavailable" });
+    if (deps.budget && !deps.budget.allow("tts", estimateTtsSeconds(request.transcript))) return speakLocally(line, { ok: false, reason: "unavailable" });
     try {
       const answer = await deps.port(request);
       const pcm = decodeTtsAudio(answer.mime, answer.data);
       if (!pcm || pcm.data.length === 0) {
         warn(`tts: unusable audio (${answer.mime}, ${answer.data.length} bytes)`, null);
-        return { ok: false, reason: "failed" };
+        return speakLocally(line, { ok: false, reason: "failed" });
       }
       const clip: TtsClip = { mime: "audio/wav", data: pcmToWav(pcm).buffer, durationMs: pcmDurationMs(pcm) };
       deps.budget?.charge("tts", clip.durationMs / 1000);
@@ -122,7 +153,7 @@ export function createTts(deps: TtsDeps): TtsSpeaker {
       return served(clip, "generated", hash);
     } catch (error) {
       warn("tts: generation failed", error);
-      return { ok: false, reason: "failed" };
+      return speakLocally(line, { ok: false, reason: "failed" });
     }
   };
 

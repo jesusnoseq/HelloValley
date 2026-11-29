@@ -6,3 +6,4 @@ export * from "./cacheKey";
 export * from "./dotprompt";
 export * from "./tts";
 export * from "./budget";
+export * from "./localTts";

@@ -20,7 +20,7 @@ Read the docs a task touches before coding. They take precedence over assumption
 
 npm workspaces under `packages/`. The stack was adapted from the navecitas project.
 
-- `client`: React 19 + Vite, Firebase web SDK, hosted on Firebase Hosting. It makes **every AI call** through Firebase AI Logic in `src/ai/`: hybrid on-device/cloud tasks, NPC turns through server prompt templates, and TTS. Planned: React Three Fiber + drei, postprocessing, Zustand, `colyseus.js`.
+- `client`: React 19 + Vite, Firebase web SDK, hosted on Firebase Hosting. It makes **every AI call** through Firebase AI Logic in `src/ai/`: hybrid on-device/cloud tasks, NPC turns through server prompt templates, and TTS. The one exception is the on-device TTS fallback (Kokoro-82M through MediaPipe, `src/ai/localTts/`, architecture §5.4). Planned: React Three Fiber + drei, postprocessing, Zustand, `colyseus.js`.
 - `shared`: headless TypeScript with no DOM and no Three.js. It holds protocol types, zod schemas, game data and rules (items, prices, recipes, NPCs, languages, styles), action validation, difficulty math, SRS (FSRS), the town layout, A*, model IDs and prompt template sources. The client depends on it through `file:../shared`.
 - `server` (planned, M01): Colyseus (`TownRoom`, `ApartmentRoom`) plus Express `/api/*` in one process, using the Firebase Admin SDK. It runs on **one Fly.io Machine** and never calls a model.
 - `tools/blender/` (planned, M04): bpy generators that output GLB kits to `packages/client/public/assets/kits/{style}/`.
