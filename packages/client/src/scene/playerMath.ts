@@ -140,3 +140,6 @@ export function fadeOpacity(cover: number): number {
   const c = Math.min(1, Math.max(0, cover));
   return c * c * (3 - 2 * c);
 }
+
+/** How fast an avatar rises onto a seat or drops off it (`damp` rate; about the 0.35 s sit crossfade). */
+export const SEAT_LIFT_RATE = 12;

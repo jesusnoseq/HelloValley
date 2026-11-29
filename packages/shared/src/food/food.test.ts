@@ -19,7 +19,7 @@ import { activeBuffs, addBuff, buffAmount, eatEffects, extraReplyHints, fishingL
 import { atKitchen, cookRecipe, emptyRecipeBook, KITCHEN_REACH_M, kitchenSpot, knownRecipeIds, learnRecipes, planCooking } from "./cooking";
 import { CAKE_SCOLD_COUNT, eatenToday, eatingFlags, judgeEat, recordEaten } from "./eating";
 import { recipeCard, recipeCardLabels } from "./recipeCard";
-import { allSeats, getSeat, judgeSit, nearestSeat, SEAT_REACH_M, spaceSeats } from "./seats";
+import { allSeats, getSeat, judgeSit, nearestSeat, SEAT_HEIGHT_M, SEAT_REACH_M, seatedPivotY, spaceSeats } from "./seats";
 
 const player = { name: "Lia", animal: "otter", apartmentId: "3A" };
 const H = HOTBAR_FIRST_SLOT;
@@ -229,6 +229,13 @@ describe("seats (build plan M29)", () => {
     expect(judgeSit(seat.id, "cafe", near, false, false)).toEqual({ ok: false, reason: "unknown_seat" });
     expect(judgeSit("bench-999a", "town", near, false, false)).toEqual({ ok: false, reason: "unknown_seat" });
     expect(getSeat("cafe-chair-0")?.space).toBe("cafe");
+  });
+
+  it("lift a seated avatar so its pelvis rests on the seat top", () => {
+    for (const s of allSeats()) expect(s.height, s.id).toBe(SEAT_HEIGHT_M);
+    const seat = allSeats()[0]!;
+    expect(seatedPivotY(seat, 0.11)).toBeCloseTo(0.34);
+    expect(seatedPivotY(seat, 2)).toBe(0);
   });
 });
 

@@ -21,9 +21,22 @@ export interface Seat {
   space: SpaceId;
   /** Where the avatar sits. */
   pos: Vec2;
+  /** Height of the seat top above the floor, in metres. */
+  height: number;
   /** The heading the sitter faces. */
   facing: number;
   labelKey: string;
+}
+
+/** Seat-top height of every bench, chair and sofa (the kits' `seat_*` / `sit*` sockets sit at 0.45 m). */
+export const SEAT_HEIGHT_M = 0.45;
+
+/**
+ * Where a seated avatar's pivot goes: the `sit` clip rests the pelvis `sitHeight` (character
+ * manifest) above the pivot, so the pivot drops that far below the seat top.
+ */
+export function seatedPivotY(seat: Seat, sitHeight: number): number {
+  return Math.max(0, seat.height - sitHeight);
 }
 
 /** How close to a seat the walker must stand to sit down (my number). */
@@ -51,6 +64,7 @@ function buildSeats(): Seat[] {
         id: `bench-${bench}${suffix}`,
         space: "town",
         pos: alongX ? [cx + s * half, cz] : [cx, cz + s * half],
+        height: SEAT_HEIGHT_M,
         facing,
         labelKey: propLabelKey("bench"),
       });
@@ -65,7 +79,7 @@ function buildSeats(): Seat[] {
     const pos = centre(pieceArea(piece));
     // A café chair faces its table.
     const table = tables.reduce((best, t) => (Math.hypot(t[0] - pos[0], t[1] - pos[1]) < Math.hypot(best[0] - pos[0], best[1] - pos[1]) ? t : best), tables[0] ?? pos);
-    seats.push({ id: `cafe-chair-${chair++}`, space: "cafe", pos, facing: headingFor([table[0] - pos[0], table[1] - pos[1]]), labelKey: furnitureLabelKey("chair") });
+    seats.push({ id: `cafe-chair-${chair++}`, space: "cafe", pos, height: SEAT_HEIGHT_M, facing: headingFor([table[0] - pos[0], table[1] - pos[1]]), labelKey: furnitureLabelKey("chair") });
   }
   return seats;
 }

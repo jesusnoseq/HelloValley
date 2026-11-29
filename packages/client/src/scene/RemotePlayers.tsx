@@ -10,6 +10,7 @@ import {
   type ClipTimings,
   getSeat,
   isPrivateSpace,
+  seatedPivotY,
 } from "@hellovalley/shared";
 import { characterAssetsWith } from "../characters/assetCache";
 import { assembleAvatar, tintAvatar } from "../characters/avatarLook";
@@ -20,11 +21,13 @@ import { INTERP_DELAY_MS } from "../net/interpolation";
 import { type RemotePlayerInfo, townLive, useTownSession } from "../net/townSession";
 import { useWorld } from "../state/worldStore";
 import { CHAT_BUBBLE_GAP_M } from "../ui/chat/chatView";
+import { damp } from "./cameraMath";
 import { ChatBubble } from "./ChatBubble";
 import { ChattingIndicator } from "./ChattingIndicator";
 import { type AppliedLod, shirtColor, syncCrowdMember } from "./Crowd";
 import { crowd } from "./crowdPlan";
 import { createNameTag, disposeNameTag, NAME_TAG } from "./nameTag";
+import { SEAT_LIFT_RATE } from "./playerMath";
 
 function clipTimings(manifest: CharacterManifest): ClipTimings {
   return Object.fromEntries(manifest.animations.map((a) => [a.name, { duration: a.duration, loop: a.loop }]));
@@ -81,6 +84,8 @@ function RemoteAvatar({ info }: { info: RemotePlayerInfo }) {
   const talkingRef = useRef(info.talkingTo !== "");
   const activityRef = useRef(activityClip(info.activity));
   const seatRef = useRef(info.seat ? (getSeat(info.seat) ?? null) : null);
+  const sitHeight = useRef(0);
+  const liftY = useRef(0);
   const tagRef = useRef<Sprite | null>(null);
   const lodRef = useRef<AppliedLod | null>(null);
   const crowdId = `remote:${info.sessionId}`;
@@ -112,6 +117,7 @@ function RemoteAvatar({ info }: { info: RemotePlayerInfo }) {
           n.castShadow = true;
         });
         setTagY(new Box3().setFromObject(built.root).max.y + NAME_TAG.gapM + (NAME_TAG.heightPx * NAME_TAG.metresPerPx) / 2);
+        sitHeight.current = assets.manifest.sitHeight;
         machine.current ??= new AnimationStateMachine(clipTimings(assets.manifest));
         built.play(machine.current.clip, 0);
         setCharacter(built);
@@ -143,7 +149,9 @@ function RemoteAvatar({ info }: { info: RemotePlayerInfo }) {
     // Mid-door the snapshot can still be in the previous space.
     g.visible = sample.space === info.space;
     const seat = seatRef.current && seatRef.current.space === sample.space ? seatRef.current : null;
-    g.position.set(seat ? seat.pos[0] : sample.x, 0, seat ? seat.pos[1] : sample.z);
+    // Seated, the pivot rises so the sit pose rests on the seat top (eased like the local player's).
+    liftY.current = damp(liftY.current, seat ? seatedPivotY(seat, sitHeight.current) : 0, SEAT_LIFT_RATE, dt);
+    g.position.set(seat ? seat.pos[0] : sample.x, liftY.current, seat ? seat.pos[1] : sample.z);
     g.rotation.y = seat ? seat.facing : sample.heading;
     syncCrowdMember(crowdId, { x: g.position.x, z: g.position.z, visible: g.visible, color: shirtColor(character) }, { root: character?.root ?? null, tag: tagRef.current }, lodRef);
     const m = machine.current;

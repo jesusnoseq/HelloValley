@@ -14,6 +14,7 @@ import {
   getSeat,
   headingTowards,
   nearestSeat,
+  seatedPivotY,
   nearestInteractable,
   nearestSpawn,
   talkSpotFor,
@@ -48,12 +49,12 @@ import { worldStore } from "../state/worldStore";
 import { sceneGrids } from "./apartmentLayout";
 import type { BuildingCutaway } from "./buildingCutaway";
 import { CHAT_BUBBLE_GAP_M } from "../ui/chat/chatView";
-import { yawForStep } from "./cameraMath";
+import { damp, yawForStep } from "./cameraMath";
 import { cameraRig, TALK_VIEW_HEIGHT } from "./cameraRig";
 import { ChatBubble } from "./ChatBubble";
 import { isAction, settingsStore } from "../settings/settingsStore";
 import { createNameTag, disposeNameTag, NAME_TAG } from "./nameTag";
-import { dampAngle, type Fade, IDLE_FADE, runHeld, screenDirection, screenToWorld, startFade, stepFade } from "./playerMath";
+import { dampAngle, type Fade, IDLE_FADE, runHeld, SEAT_LIFT_RATE, screenDirection, screenToWorld, startFade, stepFade } from "./playerMath";
 
 /** Turning speed of the avatar towards its walking direction (1/s). */
 const TURN_RATE = 14;
@@ -130,6 +131,8 @@ export function Player({ start, cutaway }: { start: SpacePoint; cutaway: Buildin
   const machine = useRef<AnimationStateMachine | null>(null);
   const [character, setCharacter] = useState<Character | null>(null);
   const [avatarHeight, setAvatarHeight] = useState(0);
+  const sitHeight = useRef(0);
+  const liftY = useRef(0);
   const tagY = avatarHeight ? avatarHeight + NAME_TAG.gapM + (NAME_TAG.heightPx * NAME_TAG.metresPerPx) / 2 : 1.6;
   const sync = useRef(new MoveSync());
 
@@ -167,6 +170,7 @@ export function Player({ start, cutaway }: { start: SpacePoint; cutaway: Buildin
         });
         // Fit the cutaway and name tag to the tallest part of this head (ears, antlers).
         setAvatarHeight(new Box3().setFromObject(built.root).max.y);
+        sitHeight.current = assets.manifest.sitHeight;
         machine.current ??= new AnimationStateMachine(clipTimings(assets.manifest));
         built.play(machine.current.clip, 0);
         setCharacter(built);
@@ -392,7 +396,9 @@ export function Player({ start, cutaway }: { start: SpacePoint; cutaway: Buildin
     heading.current = dampAngle(heading.current, faceTo, TURN_RATE, dt);
     const g = avatar.current;
     if (g) {
-      g.position.set(sitOn ? sitOn.pos[0] : pos[0], 0, sitOn ? sitOn.pos[1] : pos[1]);
+      // Seated, the pivot rises so the sit pose rests on the seat top instead of sinking into it.
+      liftY.current = damp(liftY.current, sitOn ? seatedPivotY(sitOn, sitHeight.current) : 0, SEAT_LIFT_RATE, dt);
+      g.position.set(sitOn ? sitOn.pos[0] : pos[0], liftY.current, sitOn ? sitOn.pos[1] : pos[1]);
       g.rotation.y = heading.current;
     }
     if (g && character && space === "town") cutaway.value.set(g.position.x, g.position.y, g.position.z, avatarHeight);
