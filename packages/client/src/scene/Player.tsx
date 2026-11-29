@@ -13,6 +13,7 @@ import {
   fishingSpotAt,
   getSeat,
   headingTowards,
+  isApartmentEntrance,
   nearestSeat,
   seatedPivotY,
   nearestInteractable,
@@ -28,7 +29,7 @@ import { characterAssetsWith } from "../characters/assetCache";
 import { MoveSync } from "../net/moveSync";
 import { chat } from "../net/chatSession";
 import { liveNpcLocator, townLive, townSession, useTownSession } from "../net/townSession";
-import { openIntercom, visitSession } from "../net/visitSession";
+import { closeDoorChooser, openDoorChooser, openIntercom, takeDoorChoice, visitSession } from "../net/visitSession";
 import { assembleAvatar, tintAvatar } from "../characters/avatarLook";
 import type { Character } from "../characters/characterGlb";
 import { PLACEHOLDER_APPEARANCE, PLACEHOLDER_NAME } from "../characters/placeholderLook";
@@ -70,6 +71,7 @@ function inputPaused(): boolean {
   return (
     avatarStore.getState().mirrorOpen ||
     visitSession.getState().intercomOpen ||
+    visitSession.getState().doorOpen ||
     placementStore.getState().open ||
     chat.store.getState().typing ||
     notebookStore.getState().open ||
@@ -94,7 +96,8 @@ function clipTimings(manifest: CharacterManifest): ClipTimings {
  * The local player (build plan M13, M15): WASD / arrows walk relative to the screen (Shift runs,
  * and so does walking on for AUTO_RUN_AFTER_S),
  * a left click on the ground walks there along an A* path, and walking into a door fades into
- * that building's interior (or back out). The avatar is built from the profile's appearance
+ * that building's interior (or back out). Online, the apartment block's door first stops and asks
+ * where to go (the door chooser: home, or ring a neighbour's apartment by its code). The avatar is built from the profile's appearance
  * (or the mirror's live preview) with a name tag, and its clips follow the shared
  * AnimationStateMachine (idle/walk/run, emotes on 1–5 with crossfades). F uses the interactable
  * the player stands next to (the apartment mirror, the lobby intercom). While the mirror is open,
@@ -337,16 +340,35 @@ export function Player({ start, cutaway }: { start: SpacePoint; cutaway: Buildin
     const food = foodStore.getState();
     const nowMs = Date.now();
     controller.setSpeedFactor(localSpeedFactor(food, nowMs));
+    const room = townSession.getState().room;
+    const online = Boolean(room?.connection.isOpen && townLive.welcomed);
     let enteredDoor = false;
-    if (fade.current.phase === "idle" && controller.update(dt)) {
+    let atDoor = false;
+    const goThrough = () => {
       fade.current = startFade();
       worldStore.setState({ fade: 0 });
       enteredDoor = true;
+    };
+    if (fade.current.phase === "idle") {
+      const choice = takeDoorChoice();
+      const visits = visitSession.getState();
+      if (controller.transition) {
+        // Waiting at the apartment block door for the chooser (home, or ring a code).
+        if (choice === "home") goThrough();
+        else if (choice === "stay" || !visits.doorOpen) controller.cancelTransition();
+      } else {
+        // A server teleport (an accepted visit) or correction took the walker off the door.
+        if (visits.doorOpen) closeDoorChooser();
+        const door = controller.update(dt);
+        if (door && online && isApartmentEntrance(door)) {
+          openDoorChooser();
+          atDoor = true;
+        } else if (door) goThrough();
+      }
     }
     // Report the predicted walker (the door trigger position goes out at once).
-    const room = townSession.getState().room;
-    if (room?.connection.isOpen && townLive.welcomed) {
-      const move = sync.current.next(controller.state, performance.now(), enteredDoor);
+    if (room && online) {
+      const move = sync.current.next(controller.state, performance.now(), enteredDoor || atDoor);
       if (move) room.send(ClientMessage.PlayerMove, move);
     }
 

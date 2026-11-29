@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildingExitPoint, interiorArrivalPoint, PlayerController, spaceDoors } from "./player";
 import { INTERIOR_IDS, interiorLayout } from "./interiors";
-import { INTERCOM_RADIUS_M, intercomInteractable, MIRROR_RADIUS_M, nearestInteractable, spaceInteractables } from "./interactables";
+import { atApartmentLobby, INTERCOM_RADIUS_M, intercomInteractable, isApartmentEntrance, MIRROR_RADIUS_M, nearestInteractable, spaceInteractables } from "./interactables";
 import { circleFits } from "./movement";
 import { townNavGrid } from "./navgrid";
 
@@ -60,5 +60,35 @@ describe("interactables", () => {
     expect(nearestInteractable("town", player.state.pos)?.id).toBe(intercom.id);
     const far: [number, number] = [intercom.spot[0] + INTERCOM_RADIUS_M + 0.5, intercom.spot[1]];
     expect(nearestInteractable("town", far)?.kind).not.toBe("intercom");
+  });
+
+  it("finds the apartment block door and the lobby around it (door chooser)", () => {
+    const entrances = spaceDoors("town").filter(isApartmentEntrance);
+    expect(entrances.map((d) => d.id)).toEqual(["apartment_block:0"]);
+    expect(spaceDoors("apartment").some(isApartmentEntrance)).toBe(false);
+    const door = entrances[0]!;
+    const inTrigger: [number, number] = [(door.trigger[0] + door.trigger[2]) / 2, (door.trigger[1] + door.trigger[3]) / 2];
+    expect(atApartmentLobby("town", inTrigger)).toBe(true);
+    expect(atApartmentLobby("town", intercomInteractable().spot)).toBe(true);
+    // Not indoors, and not across the square.
+    expect(atApartmentLobby("apartment", inTrigger)).toBe(false);
+    const far: [number, number] = [inTrigger[0] + door.toward[0] * -10, inTrigger[1] + door.toward[1] * -10];
+    expect(atApartmentLobby("town", far)).toBe(false);
+    expect(atApartmentLobby("town", far, 20)).toBe(true);
+  });
+
+  it("can stay on this side of a door it walked into", () => {
+    const player = new PlayerController(buildingExitPoint("apartment_block"));
+    const door = spaceDoors("town").find(isApartmentEntrance)!;
+    player.setInput(door.toward);
+    let entered = null;
+    for (let k = 0; k < 120 && !entered; k++) entered = player.update(1 / 30);
+    expect(entered?.id).toBe(door.id);
+    expect(player.transition).toBe(door);
+    player.cancelTransition();
+    expect(player.transition).toBeNull();
+    expect(player.state.space).toBe("town");
+    // Walking on into the door asks again.
+    expect(player.update(1 / 30)?.id).toBe(door.id);
   });
 });

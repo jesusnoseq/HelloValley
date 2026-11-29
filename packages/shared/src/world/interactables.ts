@@ -1,8 +1,8 @@
 import { interiorLayout } from "./interiors";
 import { circleFits, headingFor } from "./movement";
 import { townNavGrid } from "./navgrid";
-import type { SpaceId } from "./player";
-import { buildingDoors, townBuilding, type Vec2 } from "./town";
+import { type DoorLink, type SpaceId, spaceDoors } from "./player";
+import { type Area, buildingDoors, townBuilding, type Vec2 } from "./town";
 import type { NpcId } from "../data/npcs";
 import { NPC_TALK_RADIUS_M, type NpcLocator, npcsInSpace } from "./npcPosts";
 import { furnitureLabelKey, INTERCOM_LABEL_KEY, npcLabelKey, propLabelKey } from "./labels";
@@ -68,6 +68,30 @@ export function intercomInteractable(): Interactable {
   const spot = candidates.find((p) => circleFits(townNavGrid(), p)) ?? candidates[0]!;
   intercom = { id: "town:intercom", kind: "intercom", space: "town", spot, facing: headingFor([-n[0], -n[1]]), radius: INTERCOM_RADIUS_M, labelKey: INTERCOM_LABEL_KEY };
   return intercom;
+}
+
+/** The apartment block's front door in town: the one door that leads into an apartment. */
+export function isApartmentEntrance(door: Pick<DoorLink, "space" | "to">): boolean {
+  return door.space === "town" && door.to.space === "apartment";
+}
+
+/** How close to the apartment block door's trigger zone counts as standing at it (my choice). */
+export const LOBBY_DOOR_REACH_M = 0.6;
+
+function distanceToArea([x, z]: Vec2, [x0, z0, x1, z1]: Area): number {
+  return Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
+}
+
+/**
+ * Whether a walker at `pos` in `space` stands in the apartment block lobby: at the intercom, or at
+ * the block's front door, where walking in asks whether to go home or ring a neighbour's
+ * apartment by its code. `slack` widens both reaches (the server allows for lag).
+ */
+export function atApartmentLobby(space: SpaceId, pos: Vec2, slack = 0): boolean {
+  if (space !== "town") return false;
+  const ic = intercomInteractable();
+  if (Math.hypot(pos[0] - ic.spot[0], pos[1] - ic.spot[1]) <= ic.radius + slack) return true;
+  return spaceDoors("town").some((d) => isApartmentEntrance(d) && distanceToArea(pos, d.trigger) <= LOBBY_DOOR_REACH_M + slack);
 }
 
 let cache: Map<SpaceId, readonly Interactable[]> | undefined;

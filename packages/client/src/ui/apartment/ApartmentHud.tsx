@@ -4,7 +4,18 @@ import type { FurnitureId, FurnitureResultMessage, VisitStatusMessage } from "@h
 import { useI18n } from "../../i18n/I18nProvider";
 import type { MessageKey } from "../../i18n/messages.en";
 import { sendFurnitureEdit, useApartmentSession } from "../../net/apartmentSession";
-import { answerVisit, closeIntercom, openIntercom, ringApartment, useVisitSession } from "../../net/visitSession";
+import {
+  answerVisit,
+  chooseHome,
+  closeDoorChooser,
+  closeIntercom,
+  normalizeApartmentCode,
+  openIntercom,
+  ringApartment,
+  ringByCode,
+  useVisitSession,
+} from "../../net/visitSession";
+import { useAvatar } from "../../state/avatarStore";
 import { placementStore, usePlacement } from "../../state/placementStore";
 import { useWorld } from "../../state/worldStore";
 import { useActionKey } from "../../settings/keyNames";
@@ -59,13 +70,15 @@ const furnitureName = (t: (key: MessageKey) => string, id: string) => t(`furnitu
 
 /**
  * The apartment and visit HUD (build plan M17): the intercom prompt and panel at the apartment
- * block door, requests ringing at the player's own apartment (accept / decline), the status of
- * the player's own request, and the Decorate button plus placement panel at home.
+ * block door, the door chooser (walking into the block: go home, or ring an apartment by its
+ * code), requests ringing at the player's own apartment (accept / decline), the status of the
+ * player's own request, and the Decorate button plus placement panel at home.
  */
 export function ApartmentHud() {
   return (
     <>
       <IntercomLayer />
+      <DoorChooser />
       <VisitToasts />
       <PlacementLayer />
     </>
@@ -129,6 +142,112 @@ function IntercomLayer() {
         </button>
         <button type="button" onClick={closeIntercom}>
           {t("intercom.close")}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Walking into the apartment block (online) stops at the door and asks: home, or a neighbour's
+ * apartment by its code. Ringing waits for the owner's answer like the intercom; once they let
+ * the player in, the server walks them inside and the chooser closes.
+ */
+function DoorChooser() {
+  const open = useVisitSession((s) => s.doorOpen);
+  // Mounted per opening, so the typed code starts empty each time.
+  return open ? <DoorChooserPanel /> : null;
+}
+
+function DoorChooserPanel() {
+  const { t } = useI18n();
+  const lookup = useVisitSession((s) => s.doorLookup);
+  const result = useVisitSession((s) => s.doorResult);
+  const outgoing = useVisitSession((s) => s.outgoing);
+  const ownApartment = useAvatar((s) => s.profile?.apartmentId ?? "");
+  const [code, setCode] = useState("");
+  const [invalid, setInvalid] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === "Escape") closeDoorChooser();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const ringing = outgoing?.state === "pending" || lookup !== null;
+  const submit = () => {
+    const normalized = normalizeApartmentCode(code);
+    setInvalid(normalized === null);
+    if (!normalized) return;
+    // Your own code is simply home.
+    if (normalized === ownApartment) chooseHome();
+    else ringByCode(normalized);
+  };
+  return (
+    <section role="dialog" aria-label={t("door.title")} style={{ ...panel, right: "auto", left: "50%", bottom: 24, transform: "translateX(-50%)" }}>
+      <strong style={{ fontSize: 16 }}>{t("door.title")}</strong>
+      <button type="button" onClick={chooseHome} autoFocus>
+        {ownApartment ? t("door.home", { apartment: ownApartment }) : t("door.homePlain")}
+      </button>
+      <form
+        style={{ display: "grid", gap: 6 }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <label htmlFor="door-code" style={{ fontSize: 13, opacity: 0.8 }}>
+          {t("door.visit")}
+        </label>
+        <div style={{ ...row, flexWrap: "nowrap" }}>
+          <input
+            id="door-code"
+            value={code}
+            maxLength={2}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={t("door.placeholder")}
+            aria-invalid={invalid}
+            onChange={(e) => {
+              setCode(e.target.value.toUpperCase());
+              setInvalid(false);
+            }}
+            style={{ flex: 1, minWidth: 0, font: "600 16px/1.4 system-ui, sans-serif", textTransform: "uppercase", letterSpacing: 2 }}
+          />
+          <button type="submit" disabled={ringing || code.trim() === ""}>
+            {t("intercom.ring")}
+          </button>
+        </div>
+      </form>
+      {invalid ? (
+        <span role="alert" style={{ color: "#a33a3a" }}>
+          {t("door.invalid")}
+        </span>
+      ) : null}
+      {lookup ? <span role="status">{t("intercom.loading")}</span> : null}
+      {result?.kind === "none" ? <span role="status">{t("door.nobody", { apartment: result.code })}</span> : null}
+      {result?.kind === "several" ? (
+        <>
+          <span>{t("door.several", { apartment: result.code })}</span>
+          <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 6 }}>
+            {result.players.map((p) => (
+              <li key={p.sessionId} style={row}>
+                <span>
+                  {p.name}
+                  <span style={{ fontSize: 12, opacity: 0.7 }}> · {t(p.home ? "intercom.home" : "intercom.away")}</span>
+                </span>
+                <button type="button" disabled={ringing} onClick={() => ringApartment(p.sessionId)}>
+                  {t("intercom.ring")}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {outgoing ? <span role="status">{visitStatusText(t, outgoing)}</span> : null}
+      <div style={{ ...row, justifyContent: "flex-end" }}>
+        <button type="button" onClick={closeDoorChooser}>
+          {t("door.stay")}
         </button>
       </div>
     </section>

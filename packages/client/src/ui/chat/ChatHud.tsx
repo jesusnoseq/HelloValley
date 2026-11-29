@@ -59,6 +59,7 @@ function dialogOpen(): boolean {
   return (
     avatarStore.getState().mirrorOpen ||
     visitSession.getState().intercomOpen ||
+    visitSession.getState().doorOpen ||
     placementStore.getState().open ||
     conversationActive(conversationStore.getState())
   );

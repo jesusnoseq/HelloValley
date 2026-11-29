@@ -157,7 +157,7 @@ Each building has an interior scene: the camera cuts away the exterior walls and
 
 - Each player has a persistent apartment ID: floor 1–9 + door A–H (for example `6D`), assigned at random at sign-up. Uniqueness is not required, because interiors are private instances. The ID is part of identity: "I'm in 6D!" is an early beginner phrase.
 - **Interior**: a small studio (bed, kitchen nook, table, window, mirror, wardrobe). Furniture is placed on a 0.5 m grid with rotation.
-- **Visiting**: a door intercom in the lobby lists the players online, and the owner accepts the visit.
+- **Visiting**: a door intercom in the lobby lists the players online, and the owner accepts the visit. Walking into the apartment block also asks where to go: home, or another apartment by its code (for example `6H`). That rings the owner the same way, and when several players online share the code, the player picks who to ring.
 - **Kitchen**: cook recipes from ingredients (§ 5.4).
 
 ### 4.3 Time

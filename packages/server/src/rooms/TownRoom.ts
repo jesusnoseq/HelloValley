@@ -39,7 +39,7 @@ import {
   type IntercomEntry,
   type InventoryStateMessage,
   type IntercomListMessage,
-  intercomInteractable,
+  atApartmentLobby,
   interiorArrivalPoint,
   isPrivateSpace,
   isSpaceId,
@@ -705,12 +705,13 @@ export class TownRoom extends Room<{ state: TownState; client: TownClient }> imp
   // -------------------------------------------------------------------------------------------
   // Lobby intercom and visits (build plan M17, GDD §4.2)
 
-  /** Whether the session's server-side walker stands at the lobby intercom. */
+  /**
+   * Whether the session's server-side walker stands in the apartment block lobby: at the intercom,
+   * or at the block's front door (where the door chooser rings an apartment by its code).
+   */
   private atIntercom(session: Session): boolean {
-    const intercom = intercomInteractable();
     const t = session.tracker;
-    const d = Math.hypot(t.pos[0] - intercom.spot[0], t.pos[1] - intercom.spot[1]);
-    return t.space === "town" && d <= intercom.radius + INTERCOM_REACH_SLACK_M;
+    return atApartmentLobby(t.space, t.pos, INTERCOM_REACH_SLACK_M);
   }
 
   /** The intercom lists everyone else online in this shard. */

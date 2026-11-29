@@ -291,6 +291,11 @@ export class PlayerController {
     return door.to;
   }
 
+  /** Stay on this side of the pending door (the walker stands where it stopped, free to walk again). */
+  cancelTransition(): void {
+    this.pending = null;
+  }
+
   /** Advance `dt` seconds. Returns a door when the walker has just walked into one. */
   update(dt: number): DoorLink | null {
     if (this.pending) return null;

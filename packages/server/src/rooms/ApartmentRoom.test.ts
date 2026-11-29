@@ -20,6 +20,7 @@ import {
   RoomName,
   ServerMessage,
   type SpaceGrids,
+  isApartmentEntrance,
   spaceDoors,
   spaceGrid,
   type TownPlayerView,
@@ -235,6 +236,26 @@ async function walkToIntercom(w: Walker): Promise<void> {
   expect(w.player.corrections).toEqual([]);
 }
 
+/**
+ * Walks a player out of their apartment and back into the apartment block's front door, stopping
+ * there like the client's door chooser does (the walker waits in the door's trigger zone).
+ */
+async function walkToBlockDoor(w: Walker): Promise<void> {
+  await w.walkTo(spaceDoors("apartment")[0]!.centre, "town");
+  const door = spaceDoors("town").find(isApartmentEntrance)!;
+  w.controller.setInput(door.toward);
+  let at = null;
+  for (let k = 0; k < 40 && !at; k++) {
+    await sleep(50);
+    at = w.controller.update(0.05);
+  }
+  expect(at?.id).toBe(door.id);
+  w.controller.setInput([0, 0]);
+  w.report();
+  await sleep(100);
+  expect(w.player.corrections).toEqual([]);
+}
+
 /** Bob rings Alice's apartment at the intercom; Alice answers. */
 async function ring(alice: TownPlayer, bob: TownPlayer, accept: boolean): Promise<VisitStatusMessage> {
   const before = bob.status.length;
@@ -305,6 +326,23 @@ describe("ApartmentRoom: visits", () => {
     await until(() => viewOf(aliceHome).occupants.size === 1, "bob to leave the apartment");
     await expect(joinApartment(h, "bob", "alice")).rejects.toThrow(/not invited/);
   }, 30_000);
+
+  it("a visitor rings from the block door (the door chooser) and is let in", async () => {
+    const h = await start();
+    const alice = await joinTown(h, "alice");
+    const bob = await joinTown(h, "bob");
+    const bobWalker = new Walker(bob);
+    await walkToBlockDoor(bobWalker);
+    // The lobby answers at the door too: the chooser looks codes up in this list.
+    bob.room.send(ClientMessage.IntercomList, {});
+    await until(() => bob.intercom.length === 1, "the intercom list at the door");
+    expect(bob.intercom[0]!.players.map((p) => p.apartmentId)).toEqual(["6D"]);
+    expect(await ring(alice, bob, true)).toMatchObject({ state: "accepted", host: "alice" });
+    await until(() => bob.corrections.some((c) => c.reason === "visit"), "the visit teleport");
+    bobWalker.applyCorrections();
+    expect(bobWalker.controller.state.space).toBe("apartment");
+    expect(bobWalker.controller.transition).toBeNull();
+  }, 20_000);
 
   it("a declined visit lets nobody in", async () => {
     const h = await start();

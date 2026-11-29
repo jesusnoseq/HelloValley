@@ -24,7 +24,7 @@ function isEditable(target: EventTarget | null): boolean {
 
 /** Another dialog (mirror, intercom, placement mode, chat input, notebook) has the keyboard. */
 function otherDialogOpen(): boolean {
-  return avatarStore.getState().mirrorOpen || visitSession.getState().intercomOpen || placementStore.getState().open || chat.store.getState().typing || notebookStore.getState().open;
+  return avatarStore.getState().mirrorOpen || visitSession.getState().intercomOpen || visitSession.getState().doorOpen || placementStore.getState().open || chat.store.getState().typing || notebookStore.getState().open;
 }
 
 export interface ConversationLayerProps {
