@@ -1,7 +1,9 @@
+import { useFrame } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type BatchedMesh, BufferAttribute, BufferGeometry, type Material } from "three";
+import { type BatchedMesh, BufferAttribute, BufferGeometry, type Material, type MeshStandardMaterial } from "three";
 import { COMMON_KIT_ID, difficultySigns, isPlantModule, type StyleId, TOWN_BOUNDS, townRenderPlan } from "@hellovalley/shared";
 import { useDiorama } from "../state/dioramaStore";
+import { type BuildingCutaway, cutawayMaterial } from "./buildingCutaway";
 import { DifficultySigns } from "./DifficultySigns";
 import type { DrawItem } from "./drawCalls";
 import { type KitLoader, kitLoader, type LoadedKit } from "./kitLoader";
@@ -85,19 +87,39 @@ export function useTownLayers(style: StyleId, loader: KitLoader = kitLoader): { 
   return { common, style: styled };
 }
 
-function LayerMeshes({ loaded, layer = loaded.layer, water }: { loaded: Loaded; layer?: TownLayer; water?: Material }) {
+function syncCutawayLighting(variants: ReadonlyMap<MeshStandardMaterial, MeshStandardMaterial>): void {
+  // KitLighting updates the cached window and lamp materials before the town renders.
+  for (const [source, material] of variants) material.emissiveIntensity = source.emissiveIntensity;
+}
+
+function LayerMeshes({ loaded, layer = loaded.layer, water, cutaway }: { loaded: Loaded; layer?: TownLayer; water?: Material; cutaway?: BuildingCutaway }) {
   const { kit, kits } = loaded;
+  const variants = useMemo(() => {
+    const result = new Map<MeshStandardMaterial, MeshStandardMaterial>();
+    if (cutaway) {
+      for (const part of layer.parts) {
+        const source = (kits.get(part.kit) ?? kit).materials[part.kind];
+        if (!result.has(source)) result.set(source, cutawayMaterial(source, cutaway));
+      }
+    }
+    return result;
+  }, [cutaway, kit, kits, layer]);
+  useEffect(() => () => variants.forEach((material) => material.dispose()), [variants]);
+  useFrame(() => syncCutawayLighting(variants));
   return (
     <>
-      {layer.parts.map((part) => (
-        <mesh
-          key={`${layer.kitId}:${part.kit}:${part.chunk}:${part.kind}:${part.ground ? "g" : "o"}`}
-          geometry={part.geometry}
-          material={part.kind === "water" && water ? water : (kits.get(part.kit) ?? kit).materials[part.kind]}
-          castShadow={castsShadow(part)}
-          receiveShadow
-        />
-      ))}
+      {layer.parts.map((part) => {
+        const source = (kits.get(part.kit) ?? kit).materials[part.kind];
+        return (
+          <mesh
+            key={`${layer.kitId}:${part.kit}:${part.chunk}:${part.kind}:${part.ground ? "g" : "o"}`}
+            geometry={part.geometry}
+            material={part.kind === "water" && water ? water : variants.get(source) ?? source}
+            castShadow={castsShadow(part)}
+            receiveShadow
+          />
+        );
+      })}
     </>
   );
 }
@@ -181,6 +203,7 @@ export interface TownProps {
   loader?: KitLoader;
   /** Hidden (not unmounted) while the player is inside a building, so coming out is instant. */
   visible?: boolean;
+  cutaway?: BuildingCutaway;
 }
 
 /**
@@ -191,7 +214,7 @@ export interface TownProps {
  * whose firs sway with the town's plants. Switching the style swaps only the
  * style layer; the old one stays on screen until the new one is built.
  */
-export function Town({ style, loader, visible = true }: TownProps) {
+export function Town({ style, loader, visible = true, cutaway }: TownProps) {
   const storeStyle = useDiorama((s) => s.style);
   const { common, style: styled } = useTownLayers(style ?? storeStyle, loader);
   const signs = useMemo(() => difficultySigns(), []);
@@ -212,11 +235,11 @@ export function Town({ style, loader, visible = true }: TownProps) {
       {common?.vegetation ? <Vegetation batch={common.vegetation} material={sway} /> : null}
       {styled ? (
         <>
-          <LayerMeshes loaded={styled} water={river} />
+          <LayerMeshes loaded={styled} water={river} cutaway={cutaway} />
           {styled.layer.vegetation.map((v) => (
             <Vegetation key={`${styled.layer.kitId}:${v.kit}`} batch={v.batch} material={v.kit === styled.kit.id ? styleSway : sway} />
           ))}
-          <SignIcons signs={styled.layer.signs} />
+          <SignIcons signs={styled.layer.signs} cutaway={cutaway} />
         </>
       ) : null}
       <DifficultySigns signs={signs} />

@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Matrix4 } from "three";
+import { BufferAttribute, BufferGeometry, Matrix4, Uint8BufferAttribute } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   assembleBuilding,
@@ -17,6 +17,7 @@ import {
   type Vec3,
 } from "@hellovalley/shared";
 import { type BuildingSign, placementMatrix } from "./buildingMeshes";
+import { BUILDING_OCCLUDER } from "./buildingCutaway";
 import type { KitGeometryPart, KitMaterialKind, LoadedKit } from "./kitLoader";
 import { buildVegetation, disposeVegetation, type VegetationBatch } from "./vegetation";
 
@@ -91,7 +92,7 @@ export function castsShadow(part: Pick<TownMeshPart, "ground" | "kind">): boolea
 class Buckets {
   private readonly map = new Map<string, { kit: string; chunk: number; kind: KitMaterialKind; ground: boolean; list: BufferGeometry[] }>();
 
-  constructor(private readonly kit: string) {}
+  constructor(private readonly kit: string, private readonly maskBuildings = false) {}
 
   add(chunk: number, kind: KitMaterialKind, ground: boolean, geometry: BufferGeometry, kit: string = this.kit): void {
     if (WHOLE_TOWN_KINDS.has(kind)) chunk = WHOLE_TOWN_CHUNK;
@@ -101,8 +102,16 @@ class Buckets {
     bucket.list.push(geometry);
   }
 
-  addParts(parts: readonly KitGeometryPart[], matrix: Matrix4, chunk: number, ground: boolean, kit: string = this.kit): void {
-    for (const part of parts) this.add(chunk, part.kind, ground, part.geometry.clone().applyMatrix4(matrix), kit);
+  addParts(parts: readonly KitGeometryPart[], matrix: Matrix4, chunk: number, ground: boolean, kit: string = this.kit, building = false): void {
+    for (const part of parts) {
+      const geometry = part.geometry.clone().applyMatrix4(matrix);
+      if (this.maskBuildings) {
+        // Keep buildings and props in the same draw calls while only cutting building surfaces.
+        const mask = new Uint8Array(geometry.getAttribute("position").count).fill(building ? 1 : 0);
+        geometry.setAttribute(BUILDING_OCCLUDER, new Uint8BufferAttribute(mask, 1));
+      }
+      this.add(chunk, part.kind, ground, geometry, kit);
+    }
   }
 
   merge(label: string): { parts: TownMeshPart[]; triangles: number } {
@@ -301,7 +310,7 @@ const NO_GRASS = { uv: [] as [number, number][], color: [1, 1, 1] as [number, nu
  * dressing follows the kit that actually renders (`kit.id`), so a fallback kit shows its own town.
  */
 export async function buildStyleLayer(kit: LoadedKit, common: LoadedKit): Promise<TownLayer> {
-  const buckets = new Buckets(kit.id);
+  const buckets = new Buckets(kit.id, true);
   const signs: BuildingSign[] = [];
   const building = new Matrix4();
   const local = new Matrix4();
@@ -315,7 +324,7 @@ export async function buildStyleLayer(kit: LoadedKit, common: LoadedKit): Promis
     const placed = await Promise.all(assembled.placements.map(async (p) => ({ p, parts: await kit.variantParts(p.module, p.variant) })));
     for (const { p, parts } of placed) {
       local.multiplyMatrices(building, placementMatrix(p));
-      buckets.addParts(parts, local, chunk, false);
+      buckets.addParts(parts, local, chunk, false, kit.id, true);
       if (!p.icon) continue;
       for (const s of kit.module(p.module).sockets) {
         if (s.name !== "icon" && s.name !== "icon_back") continue;

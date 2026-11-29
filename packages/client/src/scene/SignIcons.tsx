@@ -1,6 +1,7 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { CanvasTexture, type InstancedMesh, Matrix4, MeshStandardMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3 } from "three";
 import type { SignIcon } from "@hellovalley/shared";
+import { type BuildingCutaway, cutawayMaterial } from "./buildingCutaway";
 import type { BuildingSign } from "./buildingMeshes";
 
 /**
@@ -60,7 +61,7 @@ const FORWARD = new Vector3(0, 0, 1);
 const UNIT = new Vector3(1, 1, 1);
 
 /** Icon planes, one instanced mesh per icon (a building or the whole town is a few draw calls). */
-export function SignIcons({ signs }: { signs: readonly BuildingSign[] }) {
+export function SignIcons({ signs, cutaway }: { signs: readonly BuildingSign[]; cutaway?: BuildingCutaway }) {
   const groups = useMemo(() => {
     const byIcon = new Map<SignIcon, Matrix4[]>();
     for (const s of signs) {
@@ -71,8 +72,14 @@ export function SignIcons({ signs }: { signs: readonly BuildingSign[] }) {
       list.push(matrix);
       byIcon.set(s.icon, list);
     }
-    return [...byIcon].map(([icon, matrices]) => ({ icon, matrices, material: iconMaterial(icon) }));
-  }, [signs]);
+    return [...byIcon].map(([icon, matrices]) => {
+      const source = iconMaterial(icon);
+      return { icon, matrices, material: cutaway ? cutawayMaterial(source, cutaway, false) : source };
+    });
+  }, [signs, cutaway]);
+  useEffect(() => () => {
+    if (cutaway) for (const g of groups) g.material.dispose();
+  }, [groups, cutaway]);
   return (
     <>
       {groups.map((g) => (

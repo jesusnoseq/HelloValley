@@ -293,6 +293,7 @@ Every interactable object has a `labelKey`. Hovering shows the target-language w
 > Cozy isometric 3D miniature diorama, stylized low-to-medium-poly geometry, detailed modular architecture, pastel colour palette, soft ambient occlusion, warm lighting, lush rounded vegetation, toy-like proportions, subtle hand-painted textures.
 
 - **Camera**: orthographic isometric (about 35° pitch, 45° yaw). Rotate in 90° steps (Q/E), and zoom with the scroll wheel (5 levels; the game starts at the third nearest, so players can zoom two levels further in or out). Keep the scene in focus across the view.
+- **Player visibility**: outdoors, buildings in front of the local player show a small, feathered cutaway around their avatar.
 - **Lighting**: a warm key directional light with soft shadows (PCSS or soft shadow maps), cool sky hemisphere fill, screen-space AO (N8AO) and a gentle bloom on lamps.
 - **Materials**: vertex colours plus small tiling hand-painted texture atlases (one per style), and a slight rim light. No PBR realism.
 - **Vegetation**: rounded "cloud" canopies made from clustered blobs, instanced, with wind sway in the vertex shader.

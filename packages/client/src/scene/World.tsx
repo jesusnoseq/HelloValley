@@ -1,5 +1,7 @@
 import { interiorArrivalPoint, SPAWN_POINT, type SpacePoint } from "@hellovalley/shared";
+import { useState } from "react";
 import { useWorld } from "../state/worldStore";
+import { createBuildingCutaway } from "./buildingCutaway";
 import { Crowd } from "./Crowd";
 import { FishingLine } from "./FishingLine";
 import { ForageSpawns } from "./ForageSpawns";
@@ -28,12 +30,13 @@ export const HOME_START: SpacePoint = interiorArrivalPoint("apartment");
  */
 export function World({ start = HOME_START }: { start?: SpacePoint }) {
   const space = useWorld((s) => s.space);
+  const [cutaway] = useState(createBuildingCutaway);
   return (
     <>
-      <Town visible={space === "town"} />
+      <Town visible={space === "town"} cutaway={cutaway} />
       {space !== "town" ? <Interior id={space} /> : null}
       <Npcs />
-      <Player start={start} />
+      <Player start={start} cutaway={cutaway} />
       <RemotePlayers />
       <Crowd />
       <PlacementMode />

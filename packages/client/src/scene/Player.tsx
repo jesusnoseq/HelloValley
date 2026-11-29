@@ -46,6 +46,7 @@ import { placementStore } from "../state/placementStore";
 import { questStore } from "../state/questStore";
 import { worldStore } from "../state/worldStore";
 import { sceneGrids } from "./apartmentLayout";
+import type { BuildingCutaway } from "./buildingCutaway";
 import { CHAT_BUBBLE_GAP_M } from "../ui/chat/chatView";
 import { yawForStep } from "./cameraMath";
 import { cameraRig, TALK_VIEW_HEIGHT } from "./cameraRig";
@@ -116,7 +117,7 @@ function clipTimings(manifest: CharacterManifest): ClipTimings {
  * walker is the listener (music and ambience follow where it is) and its steps sound like the
  * surface under it; walking through a door chimes.
  */
-export function Player({ start }: { start: SpacePoint }) {
+export function Player({ start, cutaway }: { start: SpacePoint; cutaway: BuildingCutaway }) {
   // The apartment's walkability follows its furniture layout (build plan M17).
   const controller = useMemo(() => new PlayerController(start, sceneGrids), [start]);
   const gl = useThree((s) => s.gl);
@@ -128,7 +129,8 @@ export function Player({ start }: { start: SpacePoint }) {
   const heading = useRef(start.heading);
   const machine = useRef<AnimationStateMachine | null>(null);
   const [character, setCharacter] = useState<Character | null>(null);
-  const [tagY, setTagY] = useState(1.6);
+  const [avatarHeight, setAvatarHeight] = useState(0);
+  const tagY = avatarHeight ? avatarHeight + NAME_TAG.gapM + (NAME_TAG.heightPx * NAME_TAG.metresPerPx) / 2 : 1.6;
   const sync = useRef(new MoveSync());
 
   const selfSession = useTownSession((s) => s.room?.sessionId ?? null);
@@ -163,8 +165,8 @@ export function Player({ start }: { start: SpacePoint }) {
         built.root.traverse((n) => {
           n.castShadow = true;
         });
-        // The name tag floats above the tallest part of this head (ears, antlers).
-        setTagY(new Box3().setFromObject(built.root).max.y + NAME_TAG.gapM + (NAME_TAG.heightPx * NAME_TAG.metresPerPx) / 2);
+        // Fit the cutaway and name tag to the tallest part of this head (ears, antlers).
+        setAvatarHeight(new Box3().setFromObject(built.root).max.y);
         machine.current ??= new AnimationStateMachine(clipTimings(assets.manifest));
         built.play(machine.current.clip, 0);
         setCharacter(built);
@@ -393,6 +395,8 @@ export function Player({ start }: { start: SpacePoint }) {
       g.position.set(sitOn ? sitOn.pos[0] : pos[0], 0, sitOn ? sitOn.pos[1] : pos[1]);
       g.rotation.y = heading.current;
     }
+    if (g && character && space === "town") cutaway.value.set(g.position.x, g.position.y, g.position.z, avatarHeight);
+    else cutaway.value.set(0, 0, 0, 0);
     const m0 = machine.current;
     if (m0) {
       const reeling = fishing.phase === "reeling" || fishing.phase === "landing";
