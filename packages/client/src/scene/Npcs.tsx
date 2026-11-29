@@ -37,6 +37,7 @@ import { cameraRig } from "./cameraRig";
 import "./bubbles.css";
 import { ChattingIndicator } from "./ChattingIndicator";
 import { type AppliedLod, shirtColor, syncCrowdMember } from "./Crowd";
+import { BUBBLE_ANCHOR } from "./ChatBubble";
 import { crowd } from "./crowdPlan";
 import { createNameTag, disposeNameTag, NAME_TAG } from "./nameTag";
 import { dampAngle } from "./playerMath";
@@ -231,7 +232,7 @@ function Npc({ spot, live = false }: { spot: NpcSpot; live?: boolean }) {
 function BarkBubble({ y, lang, nativeLang, text, reading, translation }: { y: number; lang?: string | undefined; nativeLang?: string | undefined; text: string; reading?: string | undefined; translation: string }) {
   const [hover, setHover] = useState(false);
   return (
-    <Html position={[0, y, 0]} center zIndexRange={[19, 0]} style={{ transform: "translateY(-50%)" }}>
+    <Html position={[0, y, 0]} zIndexRange={[19, 0]} style={{ transform: BUBBLE_ANCHOR }}>
       <div className="hv-bubble hv-bubble--bark">
         <div className="hv-bubble__body" role="status" onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)} title={translation || undefined}>
           {/* WCAG 3.1.2: the line is in the target language, the translation in the native one. */}

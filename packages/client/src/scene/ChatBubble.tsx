@@ -19,6 +19,13 @@ import "./bubbles.css";
  * adds a short gloss when a word is saved. Word hover glosses and the script toggle on chat lines
  * (the M19 speech bubble pieces) have no milestone yet (pending.md, M25).
  */
+/**
+ * The `Html` wrapper's transform for a bubble: centred on the anchor horizontally, with the tail's
+ * tip on it, so taller bubbles grow upward. drei's `center` prop sets its own transform but
+ * `style` overrides it, so the centring has to live here.
+ */
+export const BUBBLE_ANCHOR = "translate3d(-50%, -100%, 0)";
+
 export function ChatBubble({ sessionId, y }: { sessionId: string; y: number }) {
   const lines = useChat((s) => s.lines);
   const [now, setNow] = useState(() => Date.now());
@@ -33,7 +40,7 @@ export function ChatBubble({ sessionId, y }: { sessionId: string; y: number }) {
   if (shown.length === 0) return null;
   const own = shown[0]!.own;
   return (
-    <Html position={[0, y, 0]} center zIndexRange={[20, 0]} style={{ transform: "translateY(-50%)" }}>
+    <Html position={[0, y, 0]} zIndexRange={[20, 0]} style={{ transform: BUBBLE_ANCHOR }}>
       <div className={own ? "hv-bubble hv-bubble--own" : "hv-bubble"}>
         <div className="hv-bubble__body">
           {shown.map((line, i) => (
