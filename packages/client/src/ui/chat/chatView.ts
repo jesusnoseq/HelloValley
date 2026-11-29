@@ -16,9 +16,9 @@ export function lineVisible(line: ChatLine): boolean {
   return line.flagged === false || (line.flagged === true && line.revealed);
 }
 
-/** The lines `sessionId`'s bubble shows at client time `now`, oldest first. */
+/** The lines `sessionId`'s bubble shows at client time `now`, oldest first (not lines still being sent). */
 export function bubbleLines(lines: readonly ChatLine[], sessionId: string, now: number): ChatLine[] {
-  return lines.filter((l) => l.from === sessionId && lineVisible(l) && now - l.receivedAt < BUBBLE_MS).slice(-BUBBLE_LINES);
+  return lines.filter((l) => l.from === sessionId && !l.sending && lineVisible(l) && now - l.receivedAt < BUBBLE_MS).slice(-BUBBLE_LINES);
 }
 
 /** When the next of these lines leaves its bubble (ms from `now`), or null. */

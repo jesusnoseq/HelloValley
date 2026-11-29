@@ -201,7 +201,6 @@ export const en = {
 
   "chat.title": "Chat",
   "chat.open": "Chat ({key})",
-  "chat.empty": "Nobody nearby has said anything yet. Press {key} to talk to players within 12 m.",
   "chat.input.label": "Chat message",
   "chat.input.placeholder": "Say something… (Enter to send, Esc to close)",
   "chat.send": "Send",
@@ -209,6 +208,7 @@ export const en = {
   "chat.writingIn.toggle": "Switch the language you write in",
   "chat.you": "You",
   "chat.translating": "translating…",
+  "chat.sending": "Sending…",
   "chat.translationUnavailable": "translation not available yet",
   "chat.original": "Original: {text}",
   "chat.nativeTranslation": "In {language}: {text}",

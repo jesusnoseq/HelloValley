@@ -11,6 +11,8 @@ import { avatarStore } from "../../state/avatarStore";
 import { conversationActive, conversationStore } from "../../state/conversationStore";
 import { placementStore } from "../../state/placementStore";
 import { hasHover, lineVisible } from "./chatView";
+import { SpinnerIcon } from "../icons";
+import "../speech/speech.css";
 import { isAction } from "../../settings/settingsStore";
 import { useActionKey } from "../../settings/keyNames";
 
@@ -107,7 +109,6 @@ export function ChatHud({ targetLang, nativeLang }: { targetLang: string; native
   return (
     <section aria-label={t("chat.title")} style={panel}>
       <ul ref={listRef} style={log} aria-live="polite">
-        {lines.length === 0 ? <li style={small}>{t("chat.empty", { key: chatKey.name })}</li> : null}
         {lines.map((line) => (
           <LineRow key={line.id} line={line} />
         ))}
@@ -162,6 +163,11 @@ function LineRow({ line }: { line: ChatLine }) {
         <span lang={line.shown.status === "translated" ? line.plan.shownLang : line.lang}>
           <ChatWords line={line} />
         </span>
+        {line.sending ? (
+          <span role="status" aria-label={t("chat.sending")} title={t("chat.sending")} style={{ ...small, display: "inline-flex", verticalAlign: "middle", marginLeft: 6 }}>
+            <SpinnerIcon size={12} />
+          </span>
+        ) : null}
         {line.shown.status === "pending" ? <span style={small}> · {t("chat.translating")}</span> : null}
         {line.shown.status === "unavailable" ? <span style={small}> · {t("chat.translationUnavailable")}</span> : null}
         {!line.own ? (
@@ -249,7 +255,8 @@ function ChatInput({ targetLang, nativeLang, onClose }: { targetLang: string; na
   const { t, locale } = useI18n();
   const [text, setText] = useState("");
   const [writeNative, setWriteNative] = useState(false);
-  const [flagged, setFlagged] = useState(false);
+  /** A line the sender-side check flagged, waiting for "send anyway" or "edit". */
+  const [flagged, setFlagged] = useState<{ text: string; lang: string } | null>(null);
   const [offline, setOffline] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const lang = writeNative && nativeLang !== targetLang ? nativeLang : targetLang;
@@ -263,18 +270,27 @@ function ChatInput({ targetLang, nativeLang, onClose }: { targetLang: string; na
     chat.setTyping(false);
     onClose();
   };
-  const submit = async (force: boolean) => {
-    if (!text.trim()) return close();
-    const result = await chat.send(text, lang, force);
-    setOffline(result === "offline");
-    setFlagged(result === "flagged");
-    if (result === "sent") setText("");
+  // The line shows in the log at once (with a spinner) and the input clears; nothing waits for the
+  // sender-side check or the server.
+  const submit = (force: boolean) => {
+    const line = force && flagged ? flagged : { text, lang };
+    if (!line.text.trim()) return close();
+    if (!force) setText("");
+    setFlagged(null);
+    setOffline(false);
     input.current?.focus();
+    void chat.send(line.text, line.lang, force).then((result) => {
+      if (result === "flagged") setFlagged(line);
+      if (result === "offline") {
+        setOffline(true);
+        setText((current) => current || line.text);
+      }
+    });
   };
   const onKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      void submit(false);
+      submit(false);
     } else if (e.key === "Escape") {
       e.preventDefault();
       close();
@@ -287,7 +303,7 @@ function ChatInput({ targetLang, nativeLang, onClose }: { targetLang: string; na
         style={{ display: "flex", gap: 6 }}
         onSubmit={(e) => {
           e.preventDefault();
-          void submit(false);
+          submit(false);
         }}
       >
         <input
@@ -300,7 +316,7 @@ function ChatInput({ targetLang, nativeLang, onClose }: { targetLang: string; na
           style={{ flex: 1, minWidth: 0, font: "inherit", padding: "4px 8px" }}
           onChange={(e) => {
             setText(e.target.value);
-            setFlagged(false);
+            setFlagged(null);
           }}
           onKeyDown={onKeyDown}
           onFocus={() => chat.setTyping(true)}
@@ -316,10 +332,10 @@ function ChatInput({ targetLang, nativeLang, onClose }: { targetLang: string; na
       {flagged ? (
         <div role="alert" style={{ ...row, fontSize: 13 }}>
           <span>{t("chat.precheck")}</span>
-          <button type="button" style={linkButton} onClick={() => void submit(true)}>
+          <button type="button" style={linkButton} onClick={() => submit(true)}>
             {t("chat.sendAnyway")}
           </button>
-          <button type="button" style={linkButton} onClick={() => (setFlagged(false), input.current?.focus())}>
+          <button type="button" style={linkButton} onClick={() => (setText(flagged.text), setFlagged(null), input.current?.focus())}>
             {t("chat.edit")}
           </button>
         </div>

@@ -199,7 +199,6 @@ export const es: Catalog = {
 
   "chat.title": "Chat",
   "chat.open": "Chat ({key})",
-  "chat.empty": "Nadie cerca ha dicho nada todavía. Pulsa {key} para hablar con quien esté a menos de 12 m.",
   "chat.input.label": "Mensaje de chat",
   "chat.input.placeholder": "Di algo… (Intro para enviar, Esc para cerrar)",
   "chat.send": "Enviar",
@@ -207,6 +206,7 @@ export const es: Catalog = {
   "chat.writingIn.toggle": "Cambiar el idioma en el que escribes",
   "chat.you": "Tú",
   "chat.translating": "traduciendo…",
+  "chat.sending": "Enviando…",
   "chat.translationUnavailable": "la traducción aún no está disponible",
   "chat.original": "Original: {text}",
   "chat.nativeTranslation": "En {language}: {text}",

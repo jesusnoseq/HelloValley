@@ -68,6 +68,11 @@ export interface ChatLine {
   revealed: boolean;
   /** Client clock when it arrived (bubbles fade after a few seconds). */
   receivedAt: number;
+  /**
+   * The local player's line, shown at once while it is checked and sent; the server's echo
+   * replaces it (a rejection, a flagged pre-check or no answer removes it).
+   */
+  sending: boolean;
 }
 
 export type ChatNotice = { kind: "rejected"; reason: ChatRejectReason } | { kind: "reported"; ok: boolean };
@@ -97,6 +102,9 @@ export type SendResult = "sent" | "flagged" | "empty" | "offline";
  */
 export const CHAT_MODERATION_TIMEOUT_MS = 2500;
 
+/** How long a sent line waits for the server's echo before it leaves the log (ms, my number). */
+export const CHAT_ECHO_TIMEOUT_MS = 10_000;
+
 const NOT_FLAGGED = { flagged: false } as const;
 
 /** The verdict, or "not flagged" when the check fails or takes longer than `ms`. */
@@ -115,6 +123,8 @@ export interface ChatDeps {
   now?: () => number;
   /** Deadline for each client moderation check (default CHAT_MODERATION_TIMEOUT_MS). */
   moderationTimeoutMs?: number;
+  /** How long a sent line waits for its echo (default CHAT_ECHO_TIMEOUT_MS). */
+  echoTimeoutMs?: number;
 }
 
 export interface ChatSession {
@@ -123,8 +133,8 @@ export interface ChatSession {
   attach(room: Room): () => void;
   setReader(reader: ChatReader | null): void;
   /**
-   * Sends a line in `lang`. The sender-side check runs first unless `force` (the "send anyway"
-   * after a flagged answer).
+   * Sends a line in `lang`. The line shows in the log at once (`sending`) while the sender-side
+   * check runs, unless `force` (the "send anyway" after a flagged answer), and the message goes out.
    */
   send(text: string, lang: string, force?: boolean): Promise<SendResult>;
   mute(sessionId: string, muted: boolean): void;
@@ -143,14 +153,35 @@ const ORIGINAL_PLAN = (lang: string): ChatDisplayPlan => ({ shownLang: lang, tra
 export function createChatSession(deps: ChatDeps): ChatSession {
   const now = deps.now ?? (() => Date.now());
   const moderationTimeoutMs = deps.moderationTimeoutMs ?? CHAT_MODERATION_TIMEOUT_MS;
+  const echoTimeoutMs = deps.echoTimeoutMs ?? CHAT_ECHO_TIMEOUT_MS;
   const store = createStore<ChatState>()(() => ({ lines: [], muted: [], blocked: [], typing: false, notice: null, reader: null, online: false }));
   let room: Room | null = null;
+  let localSeq = 0;
+  /** Sent lines waiting for their echo, oldest first (the server answers in order). */
+  const outbox: { id: string; timer: ReturnType<typeof setTimeout> }[] = [];
 
   const send = (type: ClientMessage, payload: unknown) => {
     if (room?.connection.isOpen) room.send(type, payload);
   };
   const update = (id: string, patch: (line: ChatLine) => Partial<ChatLine>) =>
     store.setState((s) => ({ lines: s.lines.map((l) => (l.id === id ? { ...l, ...patch(l) } : l)) }));
+  const removeLine = (id: string) => store.setState((s) => ({ lines: s.lines.filter((l) => l.id !== id) }));
+  const hasLine = (id: string) => store.getState().lines.some((l) => l.id === id);
+
+  /** Takes a sent line off the outbox: the one with this text, else the oldest. */
+  const takeOutbox = (match?: Pick<ChatBroadcast, "text" | "lang">): string | null => {
+    const lines = store.getState().lines;
+    let k = match ? outbox.findIndex((o) => lines.some((l) => l.id === o.id && l.original === match.text && l.lang === match.lang)) : -1;
+    if (k < 0) k = outbox.length > 0 ? 0 : -1;
+    if (k < 0) return null;
+    const [entry] = outbox.splice(k, 1);
+    clearTimeout(entry!.timer);
+    return entry!.id;
+  };
+  const clearSending = () => {
+    for (const o of outbox.splice(0)) clearTimeout(o.timer);
+    store.setState((s) => ({ lines: s.lines.filter((l) => !l.sending) }));
+  };
 
   const receive = (m: ChatBroadcast, own: boolean) => {
     if (store.getState().lines.some((l) => l.id === m.id)) return;
@@ -170,8 +201,13 @@ export function createChatSession(deps: ChatDeps): ChatSession {
       flagged: own ? false : null,
       revealed: false,
       receivedAt: now(),
+      sending: false,
     };
-    store.setState((s) => ({ lines: [...s.lines, line].slice(-CHAT_LOG_MAX) }));
+    // The echo of a line sent from here takes its place in the log.
+    const local = own ? takeOutbox(m) : null;
+    store.setState((s) => ({
+      lines: local && s.lines.some((l) => l.id === local) ? s.lines.map((l) => (l.id === local ? line : l)) : [...s.lines, line].slice(-CHAT_LOG_MAX),
+    }));
     if (!own) {
       void checkWithin(deps.moderation.checkIncoming(m.text, m.lang), moderationTimeoutMs).then((v) => update(m.id, () => ({ flagged: v.flagged })));
     }
@@ -187,10 +223,15 @@ export function createChatSession(deps: ChatDeps): ChatSession {
 
     attach(next) {
       room = next;
+      clearSending();
       store.setState({ lines: [], muted: [], blocked: [], notice: null, online: true });
       const offs = [
         next.onMessage(ServerMessage.ChatMessage, (m: ChatBroadcast) => receive(m, m.from === next.sessionId)),
-        next.onMessage(ServerMessage.ChatRejected, ({ reason }: ChatRejectedMessage) => store.setState({ notice: { kind: "rejected", reason } })),
+        next.onMessage(ServerMessage.ChatRejected, ({ reason }: ChatRejectedMessage) => {
+          const local = takeOutbox();
+          if (local) removeLine(local);
+          store.setState({ notice: { kind: "rejected", reason } });
+        }),
         next.onMessage(ServerMessage.ChatSafety, ({ muted, blocked }: ChatSafetyMessage) => store.setState({ muted, blocked })),
         next.onMessage(ServerMessage.ChatReported, ({ ok }: ChatReportedMessage) => store.setState({ notice: { kind: "reported", ok } })),
       ];
@@ -201,6 +242,7 @@ export function createChatSession(deps: ChatDeps): ChatSession {
         for (const off of offs) off();
         if (room === next) {
           room = null;
+          clearSending();
           store.setState({ online: false, typing: false, muted: [], blocked: [] });
         }
       };
@@ -216,12 +258,46 @@ export function createChatSession(deps: ChatDeps): ChatSession {
       const trimmed = text.trim().slice(0, CHAT_MAX_LENGTH);
       if (!trimmed) return "empty";
       if (!room?.connection.isOpen) return "offline";
+      const id = `local:${++localSeq}`;
+      const pending: ChatLine = {
+        id,
+        from: room.sessionId,
+        name: "",
+        own: true,
+        original: trimmed,
+        lang,
+        ts: Date.now(),
+        plan: ORIGINAL_PLAN(lang),
+        shown: { status: "original", text: trimmed },
+        hover: { status: "none" },
+        flagged: false,
+        revealed: false,
+        receivedAt: now(),
+        sending: true,
+      };
+      store.setState((s) => ({ lines: [...s.lines, pending].slice(-CHAT_LOG_MAX) }));
       if (!force) {
         const verdict = await checkWithin(deps.moderation.checkOutgoing(trimmed, lang), moderationTimeoutMs);
-        if (verdict.flagged) return "flagged";
+        if (verdict.flagged) {
+          removeLine(id);
+          return "flagged";
+        }
+      }
+      // The room went away (or the log was reset) during the check.
+      if (!room?.connection.isOpen || !hasLine(id)) {
+        removeLine(id);
+        return "offline";
       }
       const message: ChatSendMessage = { text: trimmed, lang };
       send(ClientMessage.Chat, message);
+      outbox.push({
+        id,
+        timer: setTimeout(() => {
+          const k = outbox.findIndex((o) => o.id === id);
+          if (k >= 0) outbox.splice(k, 1);
+          removeLine(id);
+        }, echoTimeoutMs),
+      });
       return "sent";
     },
 

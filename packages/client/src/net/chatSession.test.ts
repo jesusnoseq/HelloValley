@@ -206,9 +206,46 @@ describe("chat session (M18)", () => {
     expect(await chat.send("hello", "en")).toBe("sent");
     expect(sent).toEqual([[ClientMessage.Chat, { text: "hello", lang: "en" }]]);
     deliver(ServerMessage.ChatMessage, line());
-    expect(chat.store.getState().lines[0]!.flagged).toBeNull();
+    const incoming = () => chat.store.getState().lines.find((l) => l.id === "m1")!;
+    expect(incoming().flagged).toBeNull();
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(chat.store.getState().lines[0]!.flagged).toBe(false);
+    expect(incoming().flagged).toBe(false);
+  });
+
+  it("shows an own line at once while it is checked and sent, and the echo replaces it in place", async () => {
+    let release: (v: { flagged: boolean }) => void = () => undefined;
+    const moderation: ChatModeration = { ...quietModeration, checkOutgoing: () => new Promise((resolve) => (release = resolve)) };
+    const chat = createChatSession({ translator: stubTranslator, moderation });
+    const { room, sent, deliver } = fakeRoom("me");
+    chat.attach(room);
+    const sending = chat.send(" hola ", "es");
+    expect(chat.store.getState().lines).toMatchObject([{ own: true, sending: true, original: "hola", from: "me" }]);
+    expect(bubbleLines(chat.store.getState().lines, "me", Date.now())).toEqual([]);
+    release({ flagged: false });
+    expect(await sending).toBe("sent");
+    expect(sent).toEqual([[ClientMessage.Chat, { text: "hola", lang: "es" }]]);
+    deliver(ServerMessage.ChatMessage, line({ id: "bob1" }));
+    deliver(ServerMessage.ChatMessage, line({ id: "echo", from: "me", name: "Me", text: "hola" }));
+    expect(chat.store.getState().lines.map((l) => [l.id, l.sending])).toEqual([
+      ["echo", false],
+      ["bob1", false],
+    ]);
+  });
+
+  it("removes a sending line the pre-check flags, the server rejects, or that gets no echo", async () => {
+    const moderation: ChatModeration = { ...quietModeration, checkOutgoing: async (text) => ({ flagged: text.includes("rude") }) };
+    const chat = createChatSession({ translator: stubTranslator, moderation, echoTimeoutMs: 10 });
+    const { room, deliver } = fakeRoom("me");
+    chat.attach(room);
+    expect(await chat.send("you are rude", "en")).toBe("flagged");
+    expect(chat.store.getState().lines).toEqual([]);
+    expect(await chat.send("too fast", "en")).toBe("sent");
+    deliver(ServerMessage.ChatRejected, { reason: "rate" });
+    expect(chat.store.getState().lines).toEqual([]);
+    expect(await chat.send("lost", "en")).toBe("sent");
+    expect(chat.store.getState().lines).toHaveLength(1);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(chat.store.getState().lines).toEqual([]);
   });
 });
 
