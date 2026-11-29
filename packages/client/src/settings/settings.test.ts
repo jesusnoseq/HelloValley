@@ -68,7 +68,7 @@ describe("keymap", () => {
 describe("player settings", () => {
   it("parses saved settings with defaults for anything missing or malformed", () => {
     expect(parsePlayerSettings(undefined)).toEqual(DEFAULT_SETTINGS);
-    expect(parsePlayerSettings({ textSize: "huge", accents: "colorblind", motion: "reduce", tiltShift: true, quality: "low", micButton: false })).toEqual({
+    expect(parsePlayerSettings({ uiLanguage: "ja", textSize: "huge", accents: "colorblind", motion: "reduce", tiltShift: true, quality: "low", micButton: false })).toEqual({
       ...DEFAULT_SETTINGS,
       accents: "colorblind",
       motion: "reduce",
@@ -123,6 +123,19 @@ describe("settings store", () => {
     updateSettings({ textSize: "largest" }, other);
     expect(other.getState().settings.textSize).toBe("largest");
     applySettings();
+  });
+
+  it("restores each player's UI language, including opting back into the native language", () => {
+    loadSettingsFor("u1");
+    updateSettings({ uiLanguage: "es" });
+    expect(createSettingsStore().getState().settings.uiLanguage).toBe("es");
+    loadSettingsFor("u2");
+    expect(settingsStore.getState().settings.uiLanguage).toBe("native");
+    loadSettingsFor("u1");
+    expect(settingsStore.getState().settings.uiLanguage).toBe("es");
+    updateSettings({ uiLanguage: "native" });
+    loadSettingsFor("u1");
+    expect(settingsStore.getState().settings.uiLanguage).toBe("native");
   });
 });
 

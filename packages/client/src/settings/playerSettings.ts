@@ -1,3 +1,4 @@
+import { UI_LANGUAGE_PREFS, type UiLanguagePreference } from "../i18n/i18n";
 import { DEFAULT_KEYMAP, type Keymap, parseKeymap } from "../input/keymap";
 
 /**
@@ -23,6 +24,7 @@ export const QUALITY_LEVELS = ["high", "low"] as const;
 export type Quality = (typeof QUALITY_LEVELS)[number];
 
 export interface PlayerSettings {
+  uiLanguage: UiLanguagePreference;
   textSize: TextSize;
   accents: AccentPalette;
   motion: MotionPref;
@@ -33,6 +35,7 @@ export interface PlayerSettings {
 }
 
 export const DEFAULT_SETTINGS: PlayerSettings = {
+  uiLanguage: "native",
   textSize: "normal",
   accents: "cozy",
   motion: "system",
@@ -49,6 +52,7 @@ function oneOf<T extends string>(list: readonly T[], value: unknown, fallback: T
 export function parsePlayerSettings(raw: unknown): PlayerSettings {
   const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   return {
+    uiLanguage: oneOf(UI_LANGUAGE_PREFS, r.uiLanguage, DEFAULT_SETTINGS.uiLanguage),
     textSize: oneOf(TEXT_SIZE_IDS, r.textSize, DEFAULT_SETTINGS.textSize),
     accents: oneOf(ACCENT_PALETTES, r.accents, DEFAULT_SETTINGS.accents),
     motion: oneOf(MOTION_PREFS, r.motion, DEFAULT_SETTINGS.motion),

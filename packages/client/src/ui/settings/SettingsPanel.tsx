@@ -3,9 +3,11 @@ import { useStore } from "zustand";
 import { AUDIO_CHANNELS, STYLE_IDS, type StyleId } from "@hellovalley/shared";
 import { playSfx } from "../../audio/live";
 import { setVolume, useVolumes } from "../../audio/volumeStore";
+import { UI_LANGUAGE_PREFS, UI_LOCALE_NAMES, UI_LOCALES } from "../../i18n/i18n";
 import { useI18n } from "../../i18n/I18nProvider";
 import { preloadStyle } from "../../scene/stylePreload";
 import { saveStyle } from "../../settings/saveStyle";
+import { updateSettings, useSettings } from "../../settings/settingsStore";
 import { createStyleSwitcher, type StyleSwitcher } from "../../settings/styleSwitch";
 import { dioramaStore, useDiorama } from "../../state/dioramaStore";
 import { AccessibilitySettings } from "./AccessibilitySettings";
@@ -59,6 +61,8 @@ function styleSwitcherFor(uid: string): StyleSwitcher {
 export function SettingsPanel({ uid, onClose }: { uid: string; onClose: () => void }) {
   const { t } = useI18n();
   const headingId = useId();
+  const languageId = useId();
+  const uiLanguage = useSettings((s) => s.settings.uiLanguage);
   const sw = useMemo(() => styleSwitcherFor(uid), [uid]);
   const { pending, error } = useStore(sw.store);
   const style = useDiorama((s) => s.style);
@@ -90,6 +94,30 @@ export function SettingsPanel({ uid, onClose }: { uid: string; onClose: () => vo
         <button type="button" onClick={onClose}>
           {t("settings.close")}
         </button>
+      </div>
+      <div style={{ marginTop: 8 }}>
+        <label htmlFor={languageId} style={{ display: "block", fontWeight: 600 }}>
+          {t("settings.uiLanguage")}
+        </label>
+        <p id={`${languageId}-hint`} style={{ margin: "2px 0 6px", fontSize: 12, opacity: 0.75 }}>
+          {t("settings.uiLanguage.hint")}
+        </p>
+        <select
+          id={languageId}
+          aria-describedby={`${languageId}-hint`}
+          value={uiLanguage}
+          style={{ font: "inherit", maxWidth: "100%" }}
+          onChange={(e) => {
+            const value = e.currentTarget.value;
+            const language = UI_LANGUAGE_PREFS.find((pref) => pref === value);
+            if (language) updateSettings({ uiLanguage: language });
+          }}
+        >
+          <option value="native">{t("settings.uiLanguage.native")}</option>
+          {UI_LOCALES.map((locale) => (
+            <option key={locale} value={locale} lang={locale}>{UI_LOCALE_NAMES[locale]}</option>
+          ))}
+        </select>
       </div>
       <fieldset style={{ border: "none", margin: "8px 0 0", padding: 0 }} role="radiogroup">
         <legend style={{ fontWeight: 600, padding: 0 }}>{t("settings.style")}</legend>

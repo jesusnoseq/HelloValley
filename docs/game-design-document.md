@@ -34,7 +34,7 @@ HelloValley is a cozy multiplayer life-sim in the browser. You move into a small
 ### 2.1 Onboarding (first session, about 3 minutes)
 
 1. **Google sign-in** (required, Firebase Auth).
-2. **Native language**: drives UI language, translations and glosses.
+2. **Native language**: drives translations and glosses, and sets the default UI language.
 3. **Target language**: any Gemini TTS-supported language (see [NPC doc § Available TTS languages](hellovalley-village-npcs.md#available-tts-languages)), different from the native language.
 4. **Self-assessed level**: "I'm brand new" (A1) / "I know some basics" (A2) / "I can hold a simple chat" (B1) / "I'm comfortable" (B2) / "I'm fluent-ish" (C1). Gameplay then adjusts it silently (§ 6.4).
 5. **Character creation**: name, animal, shirt colour, trousers colour (§ 3).
@@ -43,6 +43,8 @@ HelloValley is a cozy multiplayer life-sim in the browser. You move into a small
 8. **Intro cutscene**: the Mayor welcomes you in the target language (cached, pre-generated per language and level), hands you your key, and the camera pulls out of your apartment window to reveal the town.
 
 Players can add more target languages later. Each target language has its own level, notebook and NPC friendships, but the same avatar and apartment.
+
+**Settings → UI language** lets players use English, Spanish, or follow their native language (English if no UI translation is available). The preference takes effect immediately and is saved per account on this device.
 
 ### 2.2 Core loop
 

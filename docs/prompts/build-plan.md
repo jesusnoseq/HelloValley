@@ -189,7 +189,7 @@ list, featured first, experimental badge) → self-assessed level (5 friendly op
 character creation (name with moderation hook stub, animal carousel with a live 3D preview, shirt
 and trousers swatches plus a clamped HSL picker, fur tint) → town style (pre-selected by
 defaultStyleFor) → apartment number reveal. Persist to Firestore through a server endpoint
-(server assigns the apartmentId). The UI is localised in the native language (start with an i18n
+(server assigns the apartmentId). By default, the UI is localised in the native language (start with an i18n
 key system and EN/ES strings; others fall back to EN).
 Acceptance: a new user completes onboarding, refreshes, and lands in their apartment.
 ```

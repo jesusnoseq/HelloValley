@@ -2,8 +2,9 @@ import { type Catalog, en, type MessageKey } from "./messages.en";
 import { es } from "./messages.es";
 
 /**
- * The UI string system (build plan M14): the UI is shown in the player's native language when a
- * catalogue exists for it, else in English; a key missing from a catalogue falls back to English.
+ * The UI string system (build plan M14): by default the UI follows the player's native language
+ * when a catalogue exists for it, else English. Settings can override the UI language separately.
+ * A key missing from a catalogue falls back to English.
  * No shared imports here: this module is in the entry chunk (shared values pull in zod).
  * TODO(backlog): more UI languages (start with the featured ones: FR DE IT PT JA).
  */
@@ -13,6 +14,9 @@ export type { MessageKey } from "./messages.en";
 const CATALOGS = { en, es } as const satisfies Record<string, Partial<Catalog>>;
 export type UiLocale = keyof typeof CATALOGS;
 export const UI_LOCALES = Object.keys(CATALOGS) as UiLocale[];
+export const UI_LOCALE_NAMES: Record<UiLocale, string> = { en: "English", es: "Español" };
+export const UI_LANGUAGE_PREFS = ["native", ...UI_LOCALES] as const;
+export type UiLanguagePreference = (typeof UI_LANGUAGE_PREFS)[number];
 export const FALLBACK_LOCALE: UiLocale = "en";
 
 export type MessageParams = Readonly<Record<string, string | number>>;
@@ -35,6 +39,13 @@ export function uiLocaleFromBrowser(languages: readonly string[]): UiLocale {
     if (locale !== FALLBACK_LOCALE || lang.toLowerCase().startsWith(FALLBACK_LOCALE)) return locale;
   }
   return FALLBACK_LOCALE;
+}
+
+/** Explicit preference first, then native language (or browser language before it is known). */
+export function resolveUiLocale(preference: UiLanguagePreference, nativeLang?: string | null): UiLocale {
+  if (preference !== "native") return preference;
+  if (nativeLang) return uiLocaleFor(nativeLang);
+  return uiLocaleFromBrowser(typeof navigator === "undefined" ? [] : (navigator.languages ?? [navigator.language]));
 }
 
 /** Fills `{name}` placeholders; unknown placeholders stay as written. */

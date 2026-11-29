@@ -7,6 +7,7 @@ import {
   languageDisplayName,
   type MessageKey,
   placeholders,
+  resolveUiLocale,
   translate,
   UI_LOCALES,
   uiLocaleFor,
@@ -62,6 +63,13 @@ describe("uiLocaleFor", () => {
     expect(uiLocaleFromBrowser(["en-GB", "es"])).toBe("en");
     expect(uiLocaleFromBrowser(["ja"])).toBe("en");
     expect(uiLocaleFromBrowser([])).toBe("en");
+  });
+
+  it("lets the UI preference override the native language, including unsupported native languages", () => {
+    expect(resolveUiLocale("en", "es-MX")).toBe("en");
+    expect(resolveUiLocale("es", "ja")).toBe("es");
+    expect(resolveUiLocale("native", "es-MX")).toBe("es");
+    expect(resolveUiLocale("native", "ja")).toBe("en");
   });
 });
 

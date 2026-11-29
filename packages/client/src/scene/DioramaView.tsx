@@ -1,5 +1,6 @@
 import { lazy, type ReactNode, Suspense } from "react";
 import { trackLoad } from "../assets/loadProgress";
+import { useI18n } from "../i18n/I18nProvider";
 import { LoadingScreen } from "../ui/loading/LoadingScreen";
 import type { DioramaCanvasProps } from "./DioramaCanvas";
 
@@ -22,12 +23,13 @@ export function DioramaView({
   /** Show the preloading screen with tips in this target language (the game; dev pages omit it). */
   loading?: { targetLang: string | null };
 } & Omit<DioramaCanvasProps, "children">) {
+  const { t } = useI18n();
   return (
     <div style={{ position: "fixed", inset: 0, overflow: "hidden", background: "#d6eaf5" }}>
       <Suspense
         fallback={
           <p role="status" style={{ font: "16px system-ui, sans-serif", padding: 24, margin: 0 }}>
-            Loading the town…
+            {t("loading.town")}
           </p>
         }
       >

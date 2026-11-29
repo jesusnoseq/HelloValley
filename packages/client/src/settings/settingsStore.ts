@@ -5,7 +5,7 @@ import { dioramaStore } from "../state/dioramaStore";
 import { DEFAULT_SETTINGS, parsePlayerSettings, type PlayerSettings, reducesMotion, TEXT_SIZES } from "./playerSettings";
 
 /**
- * The player's accessibility and display settings (build plan M37). Saved per player in this
+ * The player's UI language, accessibility and display settings. Saved per player in this
  * browser's localStorage (`hv-settings-<uid>`), like the volumes (M35); the last player's settings
  * are also the device default (`hv-settings-last`), so the sign-in screen already uses them.
  * Every storage access is wrapped: private mode or blocked storage keeps the defaults.

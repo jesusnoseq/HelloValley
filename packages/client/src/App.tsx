@@ -4,12 +4,12 @@ import { type CSSProperties, lazy, Suspense, useCallback, useEffect, useState } 
 import { checkOnDeviceAtLogin, setAiUser } from "./ai/client";
 import { AuthGate } from "./auth/AuthGate";
 import { signOutUser } from "./auth/useAuth";
-import { uiLocaleFor } from "./i18n/i18n";
+import { resolveUiLocale } from "./i18n/i18n";
 import { I18nProvider, useI18n } from "./i18n/I18nProvider";
 import { useApartmentConnection } from "./net/apartmentConnection";
 import { useTownConnection } from "./net/connection";
 import { ProfileGate } from "./profile/ProfileGate";
-import { loadSettingsFor } from "./settings/settingsStore";
+import { loadSettingsFor, readSettings, settingsKey, useSettings } from "./settings/settingsStore";
 import { DioramaView } from "./scene/DioramaView";
 import { SPAWN_TARGET, TOWN_SHADOW_EXTENT } from "./scene/townCamera";
 import { avatarStore, useAvatar } from "./state/avatarStore";
@@ -60,18 +60,29 @@ const card: CSSProperties = {
 
 /** Sign-in → profile (onboarding when there is none) → the town, starting in the apartment. */
 export function App() {
+  return <AuthGate>{(user) => <SignedIn key={user.uid} user={user} />}</AuthGate>;
+}
+
+function SignedIn({ user }: { user: User }) {
+  const uid = user.uid;
+  const initialLanguage = useState(() => readSettings(settingsKey(uid)).uiLanguage)[0];
+  const uiLanguage = useSettings((s) => (s.uid === uid ? s.settings.uiLanguage : initialLanguage));
+  // Load the player's device settings before the game, including the language for profile screens.
+  useEffect(() => {
+    loadSettingsFor(uid);
+    return () => loadSettingsFor(null);
+  }, [uid]);
+
   return (
-    <AuthGate>
-      {(user) => (
-        <ProfileGate user={user}>
-          {(profile) => (
-            <I18nProvider locale={uiLocaleFor(profile.nativeLang)}>
-              <Town user={user} profile={profile} />
-            </I18nProvider>
-          )}
-        </ProfileGate>
-      )}
-    </AuthGate>
+    <I18nProvider locale={resolveUiLocale(uiLanguage)}>
+      <ProfileGate user={user} uiLanguage={uiLanguage}>
+        {(profile) => (
+          <I18nProvider locale={resolveUiLocale(uiLanguage, profile.nativeLang)}>
+            <Town user={user} profile={profile} />
+          </I18nProvider>
+        )}
+      </ProfileGate>
+    </I18nProvider>
   );
 }
 
@@ -104,11 +115,6 @@ function Town({ user, profile }: { user: User; profile: PlayerProfile }) {
       stop?.();
     };
   }, [user.uid, profile.targetLangs]);
-  // Build plan M37: this player's accessibility, graphics and key settings (this device).
-  useEffect(() => {
-    loadSettingsFor(user.uid);
-    return () => loadSettingsFor(null);
-  }, [user.uid]);
   // Build plan M35: music, ambience, footsteps and effects, with this player's saved volumes
   // (its own lazy chunk; the mixer starts on the first click or key press).
   useEffect(() => {

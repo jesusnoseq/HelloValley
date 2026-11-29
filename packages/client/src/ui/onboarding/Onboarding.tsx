@@ -9,7 +9,7 @@ import {
 } from "@hellovalley/shared";
 import { useEffect, useRef, useState } from "react";
 import { checkOnDeviceAtLogin } from "../../ai/client";
-import { languageDisplayName, type MessageKey, uiLocaleFor, uiLocaleFromBrowser } from "../../i18n/i18n";
+import { languageDisplayName, type MessageKey, resolveUiLocale, type UiLanguagePreference } from "../../i18n/i18n";
 import { I18nProvider, useI18n } from "../../i18n/I18nProvider";
 import { ApiError, postOnboarding, type TokenSource } from "../../net/api";
 import { AiStatusChip } from "../AiStatusChip";
@@ -31,8 +31,8 @@ import "./onboarding.css";
 /**
  * Onboarding after Google sign-in (GDD §2.1, build plan M14): native language → target language
  * → self-assessed level → character → town style, then `POST /api/onboarding` (the server assigns
- * the apartment) and the apartment number reveal. The UI switches to the chosen native language
- * as soon as it is picked (EN/ES catalogues, others fall back to EN).
+ * the apartment) and the apartment number reveal. Unless overridden, the UI follows the chosen
+ * native language as soon as it is picked (EN/ES catalogues, others fall back to EN).
  * Build plan M20: on mount it asks whether the on-device model is available; the click that opens
  * character creation starts its download (a user gesture is required), and a chip shows progress.
  * TODO(seeding tool, see pending.md M22): the intro cutscene (the Mayor's seeded welcome, voiced
@@ -45,15 +45,17 @@ export default function Onboarding({
   user,
   onComplete,
   submit,
+  uiLanguage = "native",
 }: {
   user: TokenSource;
   onComplete: (profile: PlayerProfile) => void;
   /** Replaces the server call (the dev page). Defaults to `POST /api/onboarding` as `user`. */
   submit?: SubmitOnboarding;
+  uiLanguage?: UiLanguagePreference;
 }) {
   const browser = typeof navigator === "undefined" ? [] : (navigator.languages ?? [navigator.language]);
   const [draft, setDraft] = useState<OnboardingDraft>(() => initialDraft(browser));
-  const locale = draft.nativeLang ? uiLocaleFor(draft.nativeLang) : uiLocaleFromBrowser(browser);
+  const locale = resolveUiLocale(uiLanguage, draft.nativeLang);
   return (
     <I18nProvider locale={locale}>
       <Wizard
