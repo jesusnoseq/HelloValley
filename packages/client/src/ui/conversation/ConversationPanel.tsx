@@ -1,7 +1,8 @@
-import { type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   type InputMethod,
   isRecipeId,
+  lineText,
   type NpcContextMessage,
   type NpcId,
   parseQuestId,
@@ -21,7 +22,7 @@ import { type Card, type ConversationNotice, type ConversationState, type LogEnt
 import { RecipeCard } from "../food/RecipeCard";
 import { useSettings } from "../../settings/settingsStore";
 import { MicIcon, SendIcon } from "../icons";
-import { type LangInfo, ScriptToggle, SpeechLine, useLineScript } from "../speech/SpeechBubble";
+import { type LangInfo, langInfo, ScriptToggle, SpeechLine, useLineScript } from "../speech/SpeechBubble";
 import { emitSaveWord } from "../speech/wordEvents";
 import { VoiceControls } from "../speech/VoiceControls";
 import type { VoicePlayer } from "../speech/voicePlayer";
@@ -340,7 +341,8 @@ function Thread({ state, context, name, info, mode, controller, tts, voice, onCa
   }, [log.length, cards.length, thinking, streaming.length]);
 
   const source = `npc:${context.npcId}`;
-  const noteTranslation = (line: TokenizedLine) => controller.noteTranslation(line.text ?? line.tokens.map((tok) => tok.surface).join(""));
+  // Stable, so the memoized lines skip re-rendering (and re-reporting) on every keystroke.
+  const noteTranslation = useCallback((line: TokenizedLine) => controller.noteTranslation(lineText(line, info.script)), [controller, info.script]);
 
   return (
     <ol ref={list} className="hv-convo__thread" data-script-mode={mode}>
@@ -381,9 +383,9 @@ function Thread({ state, context, name, info, mode, controller, tts, voice, onCa
               {isNewest ? (
                 <div className="hv-msg__tools">
                   <VoiceControls
-                    line={{ npcId: context.npcId, lang: context.lang, level: context.effectiveLevel, text: e.line.text, ...(e.line.ttsTags ? { ttsTags: e.line.ttsTags } : {}), ...(e.line.emotion ? { emotion: e.line.emotion } : {}), ...(e.seeded ? { seeded: true } : {}) }}
-                    {...(tts ? { tts } : {})}
-                    {...(voice ? { player: voice } : {})}
+                    line={{ npcId: context.npcId, lang: context.lang, level: context.effectiveLevel, text: e.line.text, ttsTags: e.line.ttsTags, emotion: e.line.emotion, seeded: e.seeded }}
+                    tts={tts}
+                    player={voice}
                   />
                 </div>
               ) : null}
@@ -495,7 +497,7 @@ function Suggestion({ suggestion, lang, nativeLang, disabled, onPick }: { sugges
       </button>
       {tip && hasTip ? (
         <span role="tooltip" id={tipId} className="hv-suggestion__tip">
-          {suggestion.reading ? <span lang={lang ? `${lang.split("-")[0]}-Latn` : undefined}>{suggestion.reading} · </span> : null}
+          {suggestion.reading ? <span lang={lang ? langInfo(lang).latinTag : undefined}>{suggestion.reading} · </span> : null}
           <span lang={nativeLang}>{suggestion.translation}</span>
         </span>
       ) : null}

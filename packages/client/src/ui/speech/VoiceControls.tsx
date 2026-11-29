@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { TTS_SLOW_RATE } from "@hellovalley/shared";
 import { lazyTts } from "../../ai/client";
 import type { TtsClip, TtsLineRequest, TtsSpeaker } from "../../ai/tts";
@@ -44,26 +44,13 @@ export function VoiceControls({ line, autoPlay = true, tts = lazyTts, player = v
       }
       setAnswer({ key, state: { status: "ready", clip: result.clip } });
       // Autoplay can be refused (no user gesture yet): the replay button still works.
-      if (autoPlay) player.play(result.clip, 1).catch(() => undefined);
+      if (autoPlay) void player.play(result.clip, 1).catch(() => undefined);
     });
     return () => {
       cancelled = true;
     };
   }, [tts, player, autoPlay, key, npcId, lang, level, text, ttsTags, emotion, seeded]);
 
-  if (state.status === "loading") {
-    // The buttons are already in place, disabled, so nothing moves when the clip arrives.
-    return (
-      <span className="hv-voice hv-voice--loading" aria-busy="true">
-        <button type="button" className="hv-voice__button" disabled aria-label={t("speech.audio.loading")} title={t("speech.audio.loading")}>
-          <SpinnerIcon />
-        </button>
-        <button type="button" className="hv-voice__button" disabled aria-label={t("speech.audio.slow")} title={t("speech.audio.slow")}>
-          {TTS_SLOW_RATE}×
-        </button>
-      </span>
-    );
-  }
   if (state.status === "muted") {
     return (
       <span className="hv-voice hv-voice--muted" role="img" aria-label={t("speech.audio.unavailable")} title={t("speech.audio.unavailable")}>
@@ -71,15 +58,26 @@ export function VoiceControls({ line, autoPlay = true, tts = lazyTts, player = v
       </span>
     );
   }
-  const play = (rate: number) => void player.play(state.clip, rate).catch(() => undefined);
+  // While loading, the same buttons are in place, disabled, so nothing moves when the clip arrives.
+  const clip = state.status === "ready" ? state.clip : null;
+  const play = (rate: number) => (clip ? () => void player.play(clip, rate).catch(() => undefined) : undefined);
   return (
-    <span className="hv-voice">
-      <button type="button" className="hv-voice__button" aria-label={t("speech.audio.replay")} title={t("speech.audio.replay")} onClick={() => play(1)}>
-        <SpeakerIcon />
-      </button>
-      <button type="button" className="hv-voice__button" aria-label={t("speech.audio.slow")} title={t("speech.audio.slow")} onClick={() => play(TTS_SLOW_RATE)}>
+    <span className={clip ? "hv-voice" : "hv-voice hv-voice--loading"} aria-busy={clip ? undefined : "true"}>
+      <VoiceButton label={t(clip ? "speech.audio.replay" : "speech.audio.loading")} onClick={play(1)}>
+        {clip ? <SpeakerIcon /> : <SpinnerIcon />}
+      </VoiceButton>
+      <VoiceButton label={t("speech.audio.slow")} onClick={play(TTS_SLOW_RATE)}>
         {TTS_SLOW_RATE}×
-      </button>
+      </VoiceButton>
     </span>
+  );
+}
+
+/** A voice button, disabled without `onClick` (while the clip loads). */
+function VoiceButton({ label, onClick, children }: { label: string; onClick: (() => void) | undefined; children: ReactNode }) {
+  return (
+    <button type="button" className="hv-voice__button" disabled={!onClick} aria-label={label} title={label} onClick={onClick}>
+      {children}
+    </button>
   );
 }

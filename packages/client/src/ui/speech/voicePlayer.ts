@@ -16,21 +16,23 @@ export interface VoicePlayer {
 export function createVoicePlayer(): VoicePlayer {
   let audio: HTMLAudioElement | null = null;
   let url: string | null = null;
-  const release = () => {
-    if (url) URL.revokeObjectURL(url);
-    url = null;
-  };
+  // The clip `audio.src` holds: a replay (or 0.75×) of it rewinds instead of copying it again.
+  let loaded: TtsClip | null = null;
   return {
     async play(clip, rate) {
+      audio?.pause();
       if (audio && !voiceElementUsable(audio)) {
-        audio.pause();
         audio = null;
+        loaded = null;
       }
       audio ??= new Audio();
-      audio.pause();
-      release();
-      url = URL.createObjectURL(new Blob([clip.data], { type: clip.mime }));
-      audio.src = url;
+      if (clip === loaded) audio.currentTime = 0;
+      else {
+        if (url) URL.revokeObjectURL(url);
+        url = URL.createObjectURL(new Blob([clip.data], { type: clip.mime }));
+        audio.src = url;
+        loaded = clip;
+      }
       // Build plan M35: through the mixer's voice bus (the Voices slider, music ducking).
       routeVoice(audio);
       audio.preservesPitch = true;

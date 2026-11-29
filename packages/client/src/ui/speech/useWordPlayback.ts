@@ -17,14 +17,14 @@ export interface WordPlayback {
 export function useWordPlayback(tts: TtsSpeaker, player: VoicePlayer): WordPlayback {
   const [loading, setLoading] = useState<string | null>(null);
   const latest = useRef(0);
-  const mounted = useRef(true);
 
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  // Unmounting makes every pending request stale.
+  useEffect(
+    () => () => {
+      latest.current++;
+    },
+    [],
+  );
 
   const play = useCallback(
     (key: string, line: TtsLineRequest) => {
@@ -33,12 +33,12 @@ export function useWordPlayback(tts: TtsSpeaker, player: VoicePlayer): WordPlayb
       void tts
         .clip(line)
         .then((r) => {
-          if (request !== latest.current || !mounted.current) return;
+          if (request !== latest.current) return;
           if (r.ok) player.play(r.clip, 1).catch(() => undefined);
         })
         .catch(() => undefined)
         .finally(() => {
-          if (request === latest.current && mounted.current) setLoading(null);
+          if (request === latest.current) setLoading(null);
         });
     },
     [tts, player],

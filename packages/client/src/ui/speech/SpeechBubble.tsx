@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   effectiveScriptMode,
   fontStack,
@@ -111,7 +111,16 @@ export function SpeechBubble({
         </div>
       ) : null}
       {lines.slice(first).map((line, i) => (
-        <SpeechLine key={first + i} line={line} info={info} mode={mode} nativeLang={nativeLang} source={source} onSave={save} {...(onTranslationShown ? { onTranslationShown } : {})} />
+        <SpeechLine
+          key={first + i}
+          line={line}
+          info={info}
+          mode={mode}
+          nativeLang={nativeLang}
+          source={source}
+          onSave={save}
+          onTranslationShown={onTranslationShown}
+        />
       ))}
     </div>
   );
@@ -123,7 +132,7 @@ export function SpeechBubble({
  * the conversation thread (build plan M23).
  */
 export function useLineScript(lang: string, loadFont: (script: ScriptCode) => Promise<void> = ensureScriptFont) {
-  const info = langInfo(lang);
+  const info = useMemo(() => langInfo(lang), [lang]);
   const mode = effectiveScriptMode(info.romanization, useStoredScriptMode(lang));
   const toggle = hasScriptToggle(info.romanization);
   useEffect(() => {
@@ -159,34 +168,32 @@ export interface LineProps {
   onTranslationShown?: (line: TokenizedLine) => void;
 }
 
-/** One line of NPC speech: hoverable, savable words, and its translation on hover or 🌐. */
-export function SpeechLine({ line, info, mode, nativeLang, source, onSave, onTranslationShown }: LineProps) {
+/**
+ * One line of NPC speech: hoverable, savable words, and its translation on hover or 🌐.
+ * Memoized: the conversation thread re-renders on every keystroke and streamed chunk.
+ */
+export const SpeechLine = memo(function SpeechLine({ line, info, mode, nativeLang, source, onSave, onTranslationShown }: LineProps) {
   const { t } = useI18n();
   const id = useId();
   const [hoverLine, setHoverLine] = useState(false);
   // Hovering or focusing 🌐 peeks at the translation; clicking it pins it open until the next click.
-  const [peek, setPeek] = useState(false);
-  const [pinned, setPinned] = useState(false);
+  const [globe, setGlobe] = useState<"off" | "peek" | "pinned">("off");
+  const peek = (on: boolean) => setGlobe((g) => (g === "pinned" ? g : on ? "peek" : "off"));
   const [active, setActive] = useState<number | null>(null);
   const [saved, setSaved] = useState<ReadonlySet<number>>(() => new Set());
   const translationRef = useRef<HTMLParagraphElement>(null);
   const native = mode !== "romanized";
-  const pieces = native ? linePieces(line, info.script) : romanizedPieces(line, info.script);
-  const showTranslation = (hoverLine || peek || pinned) && line.translation !== "";
-  const fromGlobe = showTranslation && (peek || pinned);
+  const pieces = useMemo(() => (native ? linePieces(line, info.script) : romanizedPieces(line, info.script)), [native, line, info.script]);
+  const hasTranslation = line.translation !== "";
+  const globeOpen = globe !== "off" && hasTranslation;
+  const showTranslation = globeOpen || (hoverLine && hasTranslation);
   useEffect(() => {
     if (showTranslation) onTranslationShown?.(line);
   }, [showTranslation, line, onTranslationShown]);
   // The conversation thread scrolls: the newest line's translation opens below the fold.
   useEffect(() => {
-    if (fromGlobe) translationRef.current?.scrollIntoView?.({ block: "nearest" });
-  }, [fromGlobe]);
-  const toggleGlobe = () => {
-    if (pinned) {
-      setPinned(false);
-      setPeek(false);
-    } else setPinned(true);
-  };
+    if (globeOpen) translationRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [globeOpen]);
 
   const save = (index: number) => {
     const draft = saveWordDraft(line, index, info.lang, info.script, source);
@@ -231,11 +238,11 @@ export function SpeechLine({ line, info, mode, nativeLang, source, onSave, onTra
           aria-label={t("speech.translation.show")}
           aria-expanded={showTranslation}
           aria-controls={`${id}-translation`}
-          onPointerEnter={() => setPeek(true)}
-          onPointerLeave={() => setPeek(false)}
-          onFocus={() => setPeek(true)}
-          onBlur={() => setPeek(false)}
-          onClick={toggleGlobe}
+          onPointerEnter={() => peek(true)}
+          onPointerLeave={() => peek(false)}
+          onFocus={() => peek(true)}
+          onBlur={() => peek(false)}
+          onClick={() => setGlobe((g) => (g === "pinned" ? "off" : "pinned"))}
         >
           <GlobeIcon />
         </button>
@@ -247,7 +254,7 @@ export function SpeechLine({ line, info, mode, nativeLang, source, onSave, onTra
       ) : null}
     </div>
   );
-}
+});
 
 interface WordProps {
   token: Token;
@@ -292,10 +299,7 @@ function wordContent(token: Token, info: LangInfo, mode: ScriptMode): ReactNode 
 }
 
 function Word({ token, info, mode, nativeLang, tipId, active, saved, onActive, onSave }: WordProps) {
-  const { t } = useI18n();
   if (isPunctuation(token)) return <span className="hv-punct">{wordContent(token, info, mode)}</span>;
-  const kana = info.script === "Jpan" ? japaneseKana(token) : undefined;
-  const romanized = info.romanization ? tokenRomanized(token, info.script) : undefined;
   return (
     <span className="hv-word-wrap">
       <button
@@ -311,22 +315,30 @@ function Word({ token, info, mode, nativeLang, tipId, active, saved, onActive, o
       >
         {wordContent(token, info, mode)}
       </button>
-      {active ? (
-        <span role="tooltip" id={tipId} className="hv-tip" dir="ltr">
-          <span className="hv-tip__head" lang={info.lang} dir={info.rtl ? "rtl" : "ltr"}>
-            {token.lemma && token.lemma !== token.surface ? token.lemma : token.surface}
-          </span>
-          {kana && kana !== token.surface ? <span lang={info.lang}>{kana}</span> : null}
-          {romanized && romanized !== token.surface ? <span lang={info.latinTag}>{romanized}</span> : null}
-          {token.gloss ? (
-            <span className="hv-tip__gloss" lang={nativeLang} dir="auto">
-              {token.gloss}
-            </span>
-          ) : null}
-          {token.pos ? <span className="hv-tip__pos">{t(`speech.pos.${token.pos}` as MessageKey)}</span> : null}
-          <span className="hv-tip__hint">{t(saved ? "speech.saved" : "speech.save")}</span>
+      {active ? <WordTip token={token} info={info} nativeLang={nativeLang} tipId={tipId} saved={saved} /> : null}
+    </span>
+  );
+}
+
+/** The hovered word's tooltip; its kana and romanization are computed only while it shows. */
+function WordTip({ token, info, nativeLang, tipId, saved }: Pick<WordProps, "token" | "info" | "nativeLang" | "tipId" | "saved">) {
+  const { t } = useI18n();
+  const kana = info.script === "Jpan" ? japaneseKana(token) : undefined;
+  const romanized = info.romanization ? tokenRomanized(token, info.script) : undefined;
+  return (
+    <span role="tooltip" id={tipId} className="hv-tip" dir="ltr">
+      <span className="hv-tip__head" lang={info.lang} dir={info.rtl ? "rtl" : "ltr"}>
+        {token.lemma && token.lemma !== token.surface ? token.lemma : token.surface}
+      </span>
+      {kana && kana !== token.surface ? <span lang={info.lang}>{kana}</span> : null}
+      {romanized && romanized !== token.surface ? <span lang={info.latinTag}>{romanized}</span> : null}
+      {token.gloss ? (
+        <span className="hv-tip__gloss" lang={nativeLang} dir="auto">
+          {token.gloss}
         </span>
       ) : null}
+      {token.pos ? <span className="hv-tip__pos">{t(`speech.pos.${token.pos}` as MessageKey)}</span> : null}
+      <span className="hv-tip__hint">{t(saved ? "speech.saved" : "speech.save")}</span>
     </span>
   );
 }

@@ -1,9 +1,9 @@
-import { getLanguage, lineText, type SaveWordDraft } from "@hellovalley/shared";
+import { lineText, type SaveWordDraft } from "@hellovalley/shared";
 import { type CSSProperties, useState } from "react";
 import { uiLocaleFor } from "../i18n/i18n";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { SPEECH_FIXTURES } from "../ui/speech/fixtures";
-import { SpeechBubble } from "../ui/speech/SpeechBubble";
+import { langInfo, SpeechBubble } from "../ui/speech/SpeechBubble";
 import { VoiceControls } from "../ui/speech/VoiceControls";
 
 const page: CSSProperties = {
@@ -55,7 +55,7 @@ export function SpeechGallery() {
                 speaker={f.speaker}
                 source="npc:baker"
                 onSaveWord={onSave}
-                audio={<VoiceControls autoPlay={false} line={{ npcId: "baker", lang: f.lang, level: "A1", text: lineText(f.lines[f.lines.length - 1]!, getLanguage(f.lang)?.script ?? "Latn") }} />}
+                audio={<VoiceControls autoPlay={false} line={{ npcId: "baker", lang: f.lang, level: "A1", text: lineText(f.lines[f.lines.length - 1]!, langInfo(f.lang).script) }} />}
               />
             </I18nProvider>
           </section>
