@@ -18,9 +18,12 @@ export const en = {
   "hud.shard": "Valley #{shard}",
   "hud.replaced": "You are playing in another tab.",
 
-  "ai.chip.downloading": "✨ Speeding up translations…",
-  "ai.chip.progress": "✨ Speeding up translations… {percent}%",
-  "ai.chip.ready": "✨ Translations sped up: they now run on your computer.",
+  "ai.chip.offer": "✨ Talk with the villagers on your own computer: download Gemini Nano (free, once; Chrome keeps it).",
+  "ai.chip.offer.download": "Download",
+  "ai.chip.offer.later": "Not now",
+  "ai.chip.downloading": "✨ Downloading Gemini Nano…",
+  "ai.chip.progress": "✨ Downloading Gemini Nano… {percent}%",
+  "ai.chip.ready": "✨ Gemini Nano is ready: villagers and translations now run on your computer.",
 
   "onboarding.title": "Welcome to HelloValley",
   "onboarding.progress": "Step {step} of {total}",

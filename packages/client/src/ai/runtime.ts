@@ -8,7 +8,8 @@ import { createElderBarks, type ElderBarks } from "./barks";
 import { type AiBudget, aiBudgetFor, currentAiBudget } from "./budget";
 import { type AmbientBarks, createAmbientBarks } from "./ambient";
 import { type ContentCache, createContentCache, createIdbStore, sha256Hex } from "./cache";
-import { createFirebaseModelPort, createFirebaseTemplatePorts, createFirebaseTtsPort, sharedAi } from "./firebaseModel";
+import { createFirebaseModelPort, createFirebaseTemplatePorts, createFirebaseTtsPort, createOnDeviceNpcChatPort, sharedAi } from "./firebaseModel";
+import npcTurnTemplateSource from "../../../shared/src/ai/templates/npc-turn.prompt?raw";
 import { createHybridAI, type HybridAI } from "./hybrid";
 import { type ChatModeration, hybridModeration } from "./moderation";
 import { createOpeners, type Openers } from "./openers";
@@ -88,8 +89,26 @@ export function hybrid(): HybridAI {
   return instance;
 }
 
-/** NPC dialogue turns through the `npc-turn` server prompt template (build plan M21). */
-export const npcTurns: NpcTurnRunner = createNpcTurnRunner({ chat: templates.chat, cloudEnabled, budget, templateId: () => templateIds.get("npcTurn") });
+/** NPC turns on Gemini Nano: the template source ships in this lazy chunk only. */
+const nanoTurns = createOnDeviceNpcChatPort(getAi, npcTurnTemplateSource);
+const onDeviceTurns: typeof nanoTurns = routeLog
+  ? (request) => {
+      routeLog({ task: "npcTurn", source: "on-device", detail: "Gemini Nano" });
+      return nanoTurns(request);
+    }
+  : nanoTurns;
+
+/**
+ * NPC dialogue turns (build plan M21): on Gemini Nano first when Chrome has it ready, else (or
+ * when its answer is unusable) through the `npc-turn` server prompt template.
+ */
+export const npcTurns: NpcTurnRunner = createNpcTurnRunner({
+  chat: templates.chat,
+  cloudEnabled,
+  budget,
+  templateId: () => templateIds.get("npcTurn"),
+  onDevice: { ready: onDeviceReady, chat: onDeviceTurns },
+});
 
 /** Conversation openers, cached per player (build plan M21). */
 export function openers(): Openers {

@@ -1,19 +1,19 @@
 /**
  * Server prompt templates (architecture §3.2, §5.3). The sources are the Dotprompt files in
  * `ai/templates/*.prompt`; they are copied to the Firebase console with a semver id suffix and the
- * client calls them by id with template variables only, so the personas and the system prompt
- * never ship in the client bundle. This module holds the ids and a small renderer for the subset
- * of Handlebars the templates use (`{{var}}`, `{{#if var}}…{{else}}…{{/if}}`, `{{role "…"}}`,
- * `{{history}}`), used by tests to check that the builders fill every declared variable and that
- * the prompt reads as intended. The active ids come from Remote Config (build plan M38,
+ * client calls them by id with template variables only. This module holds the ids and a small
+ * renderer for the subset of Handlebars the templates use (`{{var}}`, `{{#if var}}…{{else}}…{{/if}}`,
+ * `{{role "…"}}`, `{{history}}`). Tests use it to check that the builders fill every declared
+ * variable, and on-device NPC turns use it to render `npc-turn` into one Gemini Nano prompt
+ * (`npc/onDevice.ts`; the source ships only in the client's lazy AI chunk). The active ids come from Remote Config (build plan M38,
  * `TEMPLATE_ID_PARAMS`), with these as the defaults.
  */
 
 export const PROMPT_TEMPLATE_IDS = {
-  /** npc-runtime.md §1: one NPC dialogue turn (template chat, cloud only). */
-  npcTurn: "npc-turn-v1-0-0",
+  /** npc-runtime.md §1: one NPC dialogue turn (template chat in the cloud; rendered locally for Gemini Nano). */
+  npcTurn: "npc-turn-v1-0-1",
   /** npc-runtime.md §3: 4 cached openers per NPC × language × level × time × friendship band. */
-  npcOpener: "npc-opener-v1-0-0",
+  npcOpener: "npc-opener-v1-0-1",
 } as const;
 export type PromptTemplateName = keyof typeof PROMPT_TEMPLATE_IDS;
 

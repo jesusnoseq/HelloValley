@@ -3,9 +3,10 @@ import { createStore } from "zustand/vanilla";
 
 /**
  * On-device model status (architecture §5.2 "Warm-up", GDD §9.2). At login the client asks
- * Chrome's Prompt API `LanguageModel.availability()`. If the model is `downloadable`, the
- * download starts during character creation (it needs a user gesture) through Firebase AI Logic
- * (`GenerativeModel.initializeDeviceModel`, in `runtime.ts`), and a status chip shows progress.
+ * Chrome's Prompt API `LanguageModel.availability()`. If the model is `downloadable`, the status
+ * chip offers the download and the player's click starts it (the Prompt API needs a user gesture)
+ * through Firebase AI Logic (`GenerativeModel.initializeDeviceModel`, in `runtime.ts`); the chip
+ * then shows progress. Chrome keeps the model for every site, so it downloads once.
  *
  * This file stays free of zod and `firebase/ai`, so the chip and the check live in the entry chunk.
  */
@@ -27,9 +28,22 @@ export interface AiStatus {
   progress: number | null;
   /** This session finished a download (the chip says so for a moment). */
   justReady: boolean;
+  /** The player said "Not now" to the download offer (remembered on this device). */
+  offerDismissed: boolean;
 }
 
-export const aiStatusStore = createStore<AiStatus>()(() => ({ onDevice: "unknown", progress: null, justReady: false }));
+/** localStorage key for "Not now" on the Gemini Nano download offer. */
+export const NANO_OFFER_DISMISSED_KEY = "hv-nano-offer-dismissed";
+
+function readOfferDismissed(): boolean {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem(NANO_OFFER_DISMISSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export const aiStatusStore = createStore<AiStatus>()(() => ({ onDevice: "unknown", progress: null, justReady: false, offerDismissed: readOfferDismissed() }));
 
 export const useAiStatus = <T>(selector: (s: AiStatus) => T): T => useStore(aiStatusStore, selector);
 
@@ -85,6 +99,16 @@ export function reportWarmUpDone(ok: boolean) {
 }
 
 export const clearJustReady = () => aiStatusStore.setState({ justReady: false });
+
+/** "Not now" on the download offer: hidden on this device from now on (private mode: this session). */
+export function dismissNanoOffer() {
+  aiStatusStore.setState({ offerDismissed: true });
+  try {
+    localStorage.setItem(NANO_OFFER_DISMISSED_KEY, "1");
+  } catch {
+    // Private mode or blocked storage: the choice still applies for this session.
+  }
+}
 
 /** Is the on-device model ready for ONLY_ON_DEVICE tasks? */
 export const onDeviceReady = () => aiStatusStore.getState().onDevice === "available";

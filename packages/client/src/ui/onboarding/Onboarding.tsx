@@ -8,7 +8,7 @@ import {
   STYLE_IDS,
 } from "@hellovalley/shared";
 import { useEffect, useRef, useState } from "react";
-import { checkOnDeviceAtLogin, startWarmUp } from "../../ai/client";
+import { checkOnDeviceAtLogin } from "../../ai/client";
 import { languageDisplayName, type MessageKey, uiLocaleFor, uiLocaleFromBrowser } from "../../i18n/i18n";
 import { I18nProvider, useI18n } from "../../i18n/I18nProvider";
 import { ApiError, postOnboarding, type TokenSource } from "../../net/api";
@@ -139,8 +139,6 @@ function Wizard({
     setShowErrors(false);
     if (last) void send();
     else setStepIndex(stepIndex + 1);
-    // Still inside the click: start the model download as character creation opens.
-    if (stepIndex + 1 >= ONBOARDING_STEPS.indexOf("character")) startWarmUp();
   };
 
   const back = () => {

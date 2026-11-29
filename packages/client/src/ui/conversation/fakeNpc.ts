@@ -198,7 +198,7 @@ export function fakeNpcAi(reply: (playerText: string) => NpcTurnReplyInput = fak
       const parsed = parseNpcTurnReply(JSON.stringify(reply(playerText)));
       if (!parsed.ok) throw new Error(parsed.error);
       onText?.(parsed.reply.lines.map((l) => l.text));
-      return { ok: true, reply: parsed.reply, attempts: 1 };
+      return { ok: true, reply: parsed.reply, attempts: 1, source: "cloud" };
     },
     canned: () => null,
     opener: async () => ({ line: FAKE_OPENER, source: "cache", personalised: false }),

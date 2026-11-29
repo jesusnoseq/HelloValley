@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect } from "react";
-import { type AiStatus, clearJustReady, useAiStatus } from "../ai/availability";
+import { type AiStatus, clearJustReady, dismissNanoOffer, useAiStatus } from "../ai/availability";
+import { startWarmUp } from "../ai/client";
 import type { MessageKey } from "../i18n/i18n";
 import { useI18n } from "../i18n/I18nProvider";
 
@@ -21,19 +22,33 @@ const chip: CSSProperties = {
   pointerEvents: "none",
 };
 
-/** What the chip says for a status, or null when it is hidden. */
-export function aiChipMessage(s: AiStatus): { key: MessageKey; percent?: number } | null {
+const offerCard: CSSProperties = {
+  ...chip,
+  borderRadius: 12,
+  padding: "10px 12px",
+  pointerEvents: "auto",
+  display: "flex",
+  flexDirection: "column",
+  gap: 8,
+};
+
+const buttons: CSSProperties = { display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" };
+
+/** What the chip says for a status, or null when it is hidden. `offer`: with Download / Not now buttons. */
+export function aiChipMessage(s: AiStatus): { key: MessageKey; percent?: number; offer?: true } | null {
   if (s.onDevice === "downloading") {
     return s.progress === null ? { key: "ai.chip.downloading" } : { key: "ai.chip.progress", percent: Math.round(s.progress * 100) };
   }
   if (s.justReady) return { key: "ai.chip.ready" };
+  if (s.onDevice === "downloadable" && s.progress === null && !s.offerDismissed) return { key: "ai.chip.offer", offer: true };
   return null;
 }
 
 /**
- * The on-device model status chip (GDD §9.2 warm-up, architecture §5.2): "✨ Speeding up
- * translations…" with the download progress, then a short "ready" note. Hidden otherwise: a
- * browser without on-device AI still gets cloud translations, so there is nothing to say.
+ * The on-device model chip (GDD §9.2 warm-up, architecture §5.2). When Chrome can run Gemini Nano
+ * but has not downloaded it, it offers the download (the click is the user gesture the Prompt API
+ * needs); then it shows the progress and a short "ready" note. Hidden otherwise: a browser without
+ * on-device AI still gets the cloud, so there is nothing to say.
  */
 export function AiStatusChip() {
   const { t } = useI18n();
@@ -45,6 +60,21 @@ export function AiStatusChip() {
     return () => clearTimeout(timer);
   }, [status.justReady]);
   if (!message) return null;
+  if (message.offer) {
+    return (
+      <div style={offerCard} role="region" aria-label={t("ai.chip.offer.download")}>
+        <span>{t(message.key)}</span>
+        <div style={buttons}>
+          <button type="button" onClick={dismissNanoOffer}>
+            {t("ai.chip.offer.later")}
+          </button>
+          <button type="button" onClick={() => startWarmUp()}>
+            {t("ai.chip.offer.download")}
+          </button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div style={chip} role="status" aria-live="polite">
       {message.percent === undefined ? t(message.key) : t(message.key, { percent: String(message.percent) })}

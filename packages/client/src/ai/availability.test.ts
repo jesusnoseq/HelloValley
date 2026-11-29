@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { aiChipMessage } from "../ui/AiStatusChip";
 import {
   aiStatusStore,
   checkOnDeviceAvailability,
+  dismissNanoOffer,
+  NANO_OFFER_DISMISSED_KEY,
   onDeviceReady,
   refreshOnDeviceStatus,
   reportDownloadProgress,
@@ -17,7 +19,7 @@ const lm = (answer: string | Error) => ({
   },
 });
 
-afterEach(() => aiStatusStore.setState({ onDevice: "unknown", progress: null, justReady: false }));
+afterEach(() => aiStatusStore.setState({ onDevice: "unknown", progress: null, justReady: false, offerDismissed: false }));
 
 describe("on-device availability", () => {
   it("maps the Prompt API answers", async () => {
@@ -40,16 +42,17 @@ describe("on-device availability", () => {
     await refreshOnDeviceStatus(lm("downloading"));
     expect(aiStatusStore.getState().progress).toBe(0.42);
     reportWarmUpDone(true);
-    expect(aiStatusStore.getState()).toEqual({ onDevice: "available", progress: null, justReady: true });
+    expect(aiStatusStore.getState()).toEqual({ onDevice: "available", progress: null, justReady: true, offerDismissed: false });
     expect(onDeviceReady()).toBe(true);
   });
 
   it("drives the status chip", () => {
-    expect(aiChipMessage({ onDevice: "downloadable", progress: null, justReady: false })).toBeNull();
-    expect(aiChipMessage({ onDevice: "unsupported", progress: null, justReady: false })).toBeNull();
-    expect(aiChipMessage({ onDevice: "downloading", progress: null, justReady: false })).toEqual({ key: "ai.chip.downloading" });
-    expect(aiChipMessage({ onDevice: "downloading", progress: 0.256, justReady: false })).toEqual({ key: "ai.chip.progress", percent: 26 });
-    expect(aiChipMessage({ onDevice: "available", progress: null, justReady: true })).toEqual({ key: "ai.chip.ready" });
+    expect(aiChipMessage({ onDevice: "downloadable", progress: null, justReady: false, offerDismissed: false })).toEqual({ key: "ai.chip.offer", offer: true });
+    expect(aiChipMessage({ onDevice: "downloadable", progress: null, justReady: false, offerDismissed: true })).toBeNull();
+    expect(aiChipMessage({ onDevice: "unsupported", progress: null, justReady: false, offerDismissed: false })).toBeNull();
+    expect(aiChipMessage({ onDevice: "downloading", progress: null, justReady: false, offerDismissed: false })).toEqual({ key: "ai.chip.downloading" });
+    expect(aiChipMessage({ onDevice: "downloading", progress: 0.256, justReady: false, offerDismissed: false })).toEqual({ key: "ai.chip.progress", percent: 26 });
+    expect(aiChipMessage({ onDevice: "available", progress: null, justReady: true, offerDismissed: false })).toEqual({ key: "ai.chip.ready" });
   });
 });
 
@@ -77,5 +80,19 @@ describe("cache helpers", () => {
     const blocked = createIdbStore("uid", 10, throwing);
     await expect(blocked.set("k", 1)).resolves.toBeUndefined();
     await expect(blocked.get("k")).resolves.toBeUndefined();
+  });
+});
+
+describe("Gemini Nano download offer", () => {
+  it("remembers Not now on this device", () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
+    try {
+      dismissNanoOffer();
+      expect(aiStatusStore.getState().offerDismissed).toBe(true);
+      expect(store.get(NANO_OFFER_DISMISSED_KEY)).toBe("1");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

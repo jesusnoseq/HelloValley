@@ -135,14 +135,14 @@ Model IDs live in one place (`shared/src/ai/models.ts`), and templates name thei
 | Chat moderation, reader before displaying | hybrid | `ONLY_ON_DEVICE` | Server blocklist only |
 | Conversation compaction + level signals | hybrid | `PREFER_ON_DEVICE` | Keep the previous summary |
 | Opener personalisation | hybrid | `ONLY_ON_DEVICE` | Use the cached opener as is |
-| **NPC dialogue turn** | template chat (`npc-turn`) | cloud | Canned lines + "the NPC is busy, come back later" |
+| **NPC dialogue turn** | Gemini Nano (`ONLY_ON_DEVICE`, one prompt rendered from the `npc-turn` source) when ready, else template chat (`npc-turn`) | on-device first, then cloud | Cloud template, then canned lines + "the NPC is busy, come back later" |
 | **TTS** | `generateContent` with `responseModalities: [AUDIO]` | cloud | On-device Kokoro voice (§5.4), then text only with a 🔇 badge |
 | Rossip's rumours / Elder's legends | inside Rossip's and the Elder's turns (the server passes recent events as template variables) | cloud | No news |
 | Shared content (openers, barks, labels, intro) | seeding tool | cloud | Per-player generation on a cache miss |
 
 Every hybrid task is one prompt with a small JSON answer. The schema is passed both as `inCloudParams.generationConfig.responseSchema` and as `onDeviceParams.promptOptions.responseConstraint`. The answer is validated with zod and retried once. The prompts are in [npc-runtime.md §On-device](prompts/npc-runtime.md).
 
-**Warm-up**: at login the client calls `LanguageModel.availability()`. If the model is `downloadable`, the client starts the download during character creation and shows a status chip (GDD §9.2).
+**Warm-up**: at login the client calls `LanguageModel.availability()`. If the model is `downloadable`, the status chip offers the download (Download / Not now; "Not now" is remembered on the device). The click starts it, because the Prompt API needs a user gesture, and the chip shows progress. Chrome stores the model once for all sites (GDD §9.2).
 
 ### 5.3 NPC turn flow
 
@@ -176,7 +176,7 @@ sequenceDiagram
 - **Templates**: the sources live in `packages/shared/src/ai/templates/*.prompt` (Dotprompt). The client fills only the declared template variables. Template output schemas cannot constrain values to an enum list yet, so `actions[].type` comes back as a string, and zod checks it against the allowed action list.
 - **History**: the template chat session keeps the last 8 turns, and the session is discarded on `npc:end`.
 - **Streaming**: show text as it streams if the template chat API supports streaming. Otherwise show the whole reply at once. Check this in M21.
-- Templates do not support hybrid inference, so NPC turns are always cloud.
+- **On-device turns**: templates do not support hybrid inference, and on-device inference has no chat. So when Gemini Nano is ready, the client renders the same `npc-turn` source itself (`shared/src/npc/onDevice.ts`): the persona, the context and the rules, with the last turns folded in as text, then the quoted player line. It sends this as one `ONLY_ON_DEVICE` prompt with the output schema as `responseConstraint`. The answer goes through the same zod validation and server checks. An unusable answer, after one repair retry, falls back to the cloud template. On-device turns cost no AI budget. The template source therefore ships in the lazy AI chunk; the trust model never relied on it being secret (§6.1).
 
 ### 5.4 TTS flow
 

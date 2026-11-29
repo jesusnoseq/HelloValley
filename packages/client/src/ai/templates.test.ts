@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { BAKER_ES_A1_REPLY, BAKER_JA_B2_REPLY, npcContextFixture } from "../../../shared/src/npc/fixtures";
 import { NPC_TURN_MAX_OUTPUT_CHARS, PROMPT_TEMPLATE_IDS } from "@hellovalley/shared";
-import { createNpcTurnRunner, type TemplateChatPort, type TemplateChatRequest } from "./templates";
+import { createNpcTurnRunner, isRateLimited, type TemplateChatPort, type TemplateChatRequest } from "./templates";
 
 /**
  * NPC turns with a mocked model (build plan M21 acceptance): the Baker in Spanish at A1 and in
@@ -103,6 +103,53 @@ describe("NPC turn runner", () => {
     expect(result).toMatchObject({ ok: true, attempts: 2 });
     expect(calls[0]!.signal.aborted).toBe(true);
     expect(calls[1]!.message).toMatch(/far too long/);
+  });
+
+  it("gives up at once with the busy line when the model is out of quota (no repair retry)", async () => {
+    const quota = Object.assign(new Error("[429] You exceeded your current quota"), { customErrorData: { status: 429 } });
+    const { port, calls } = scripted([quota, JSON.stringify(BAKER_ES_A1_REPLY)]);
+    const result = await createNpcTurnRunner({ chat: port, cloudEnabled: true, warn: () => undefined }).run(input("es", "A1", "pan"));
+    expect(calls).toHaveLength(1);
+    expect(result).toMatchObject({ ok: false, reason: "unavailable" });
+    expect(!result.ok && result.fallback?.text).toMatch(/Vuelve más tarde/);
+  });
+
+  it("recognises quota errors by status or message", () => {
+    expect(isRateLimited({ customErrorData: { status: 429 } })).toBe(true);
+    expect(isRateLimited(new Error("Quota exceeded: RESOURCE_EXHAUSTED"))).toBe(true);
+    expect(isRateLimited(new Error("503"))).toBe(false);
+    expect(isRateLimited(null)).toBe(false);
+  });
+
+  it("runs the turn on Gemini Nano when it is ready: no cloud call, no budget spent", async () => {
+    const cloud = scripted([JSON.stringify(BAKER_ES_A1_REPLY)]);
+    const nano = scripted([JSON.stringify(BAKER_ES_A1_REPLY)]);
+    const budget = { allow: vi.fn(() => true), charge: vi.fn() };
+    const runner = createNpcTurnRunner({ chat: cloud.port, cloudEnabled: true, budget, onDevice: { ready: () => true, chat: nano.port } });
+    const result = await runner.run(input("es", "A1", "Quiero pan"));
+    expect(result).toMatchObject({ ok: true, source: "on-device", attempts: 1 });
+    expect(nano.calls[0]!.message).toBe("<player_text>Quiero pan</player_text>\nInput method: typed");
+    expect(cloud.calls).toHaveLength(0);
+    expect(budget.charge).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the cloud template when the on-device answer stays unusable", async () => {
+    const cloud = scripted([JSON.stringify(BAKER_ES_A1_REPLY)]);
+    const nano = scripted(["not json", new Error("nano crashed")]);
+    const runner = createNpcTurnRunner({ chat: cloud.port, cloudEnabled: true, warn: () => undefined, onDevice: { ready: () => true, chat: nano.port } });
+    const result = await runner.run(input("es", "A1", "pan"));
+    expect(nano.calls).toHaveLength(2);
+    expect(result).toMatchObject({ ok: true, source: "cloud", attempts: 1 });
+  });
+
+  it("uses the cloud while Gemini Nano is not ready, and Nano alone without a cloud backend", async () => {
+    const nano = scripted([JSON.stringify(BAKER_ES_A1_REPLY)]);
+    const cloud = scripted([JSON.stringify(BAKER_ES_A1_REPLY)]);
+    const waiting = await createNpcTurnRunner({ chat: cloud.port, cloudEnabled: true, onDevice: { ready: () => false, chat: nano.port } }).run(input("es", "A1", "pan"));
+    expect(waiting).toMatchObject({ ok: true, source: "cloud" });
+    expect(nano.calls).toHaveLength(0);
+    const offline = await createNpcTurnRunner({ chat: cloud.port, cloudEnabled: false, onDevice: { ready: () => true, chat: nano.port } }).run(input("es", "A1", "pan"));
+    expect(offline).toMatchObject({ ok: true, source: "on-device" });
   });
 
   it("makes no call without a cloud backend and says the NPC is busy", async () => {

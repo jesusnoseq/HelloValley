@@ -11,3 +11,4 @@ export * from "./memory";
 export * from "./levelAdaptation";
 export * from "./life";
 export * from "./ambient";
+export * from "./onDevice";

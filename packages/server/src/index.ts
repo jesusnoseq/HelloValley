@@ -1,16 +1,11 @@
-import { createFirebaseVerifier } from "./auth/idToken";
 import { readConfig } from "./config";
-import { adminApp } from "./firebase/admin";
-import { firestoreLayoutStoreFor } from "./apartments/layoutStore";
-import { firestoreProfileStoreFor } from "./profiles/profileStore";
 import { createGameServer } from "./server";
 
 const { port, host, firebase } = readConfig();
-const server = createGameServer({
-  verifier: createFirebaseVerifier(firebase),
-  profiles: firestoreProfileStoreFor(adminApp(firebase)),
-  layouts: firestoreLayoutStoreFor(adminApp(firebase)),
-});
+// No injected stores: createGameServer reads the Firebase config itself and backs every store
+// (profiles, layouts, NPCs, inventory, forage, …) with Firestore, enables NPC life and App Check.
+// Injecting the verifier and profile store would put it in test mode (in-memory stores for the rest).
+const server = createGameServer();
 await server.listen(port, host);
 console.log(`HelloValley server listening on http://${host}:${port}`);
 console.log(

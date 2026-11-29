@@ -27,7 +27,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 const player = { name: "Lia", animal: "fox", apartmentId: "3B" };
 const ctx = npcContextFixture({ lang: "es", playerLevel: "A1" });
 const parsed = parseNpcTurnReply(JSON.stringify(BAKER_ES_A1_REPLY));
-const okTurn: NpcTurnResult = parsed.ok ? { ok: true, reply: parsed.reply, attempts: 1 } : (undefined as never);
+const okTurn: NpcTurnResult = parsed.ok ? { ok: true, reply: parsed.reply, attempts: 1, source: "cloud" } : (undefined as never);
 
 function ai(results: NpcTurnResult[]): NpcAi {
   let i = 0;

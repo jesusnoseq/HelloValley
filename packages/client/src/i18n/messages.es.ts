@@ -16,9 +16,12 @@ export const es: Catalog = {
   "hud.shard": "Valle n.º {shard}",
   "hud.replaced": "Estás jugando en otra pestaña.",
 
-  "ai.chip.downloading": "✨ Acelerando las traducciones…",
-  "ai.chip.progress": "✨ Acelerando las traducciones… {percent} %",
-  "ai.chip.ready": "✨ Traducciones aceleradas: ahora se hacen en tu ordenador.",
+  "ai.chip.offer": "✨ Habla con los vecinos desde tu propio ordenador: descarga Gemini Nano (gratis, una sola vez; Chrome lo guarda).",
+  "ai.chip.offer.download": "Descargar",
+  "ai.chip.offer.later": "Ahora no",
+  "ai.chip.downloading": "✨ Descargando Gemini Nano…",
+  "ai.chip.progress": "✨ Descargando Gemini Nano… {percent} %",
+  "ai.chip.ready": "✨ Gemini Nano está listo: los vecinos y las traducciones funcionan ahora en tu ordenador.",
 
   "onboarding.title": "Te damos la bienvenida a HelloValley",
   "onboarding.progress": "Paso {step} de {total}",

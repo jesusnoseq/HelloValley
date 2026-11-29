@@ -43,24 +43,56 @@ input:
     lost_item_hints?: string
 output:
   format: json
+  # Arrays of objects are written as JSON Schema: the AI Logic Picoschema converter drops any
+  # `name(array):` field with nested fields (the request goes out with `required` naming a property
+  # that is missing from `properties`, and Gemini rejects it with a 400).
   schema:
-    lines(array):
-      text: string
-      reading?: string
-      translation: string
-      emotion?: string
-      ttsTags?: string
-      tokens(array):
-        surface: string
-        lemma?: string
-        reading?: string
-        romanized?: string
-        gloss: string
-        pos?: string
-    suggestedReplies(array):
-      text: string
-      reading?: string
-      translation: string
+    lines:
+      type: array
+      items:
+        type: object
+        properties:
+          text:
+            type: string
+          reading:
+            type: string
+          translation:
+            type: string
+          emotion:
+            type: string
+          ttsTags:
+            type: string
+          tokens:
+            type: array
+            items:
+              type: object
+              properties:
+                surface:
+                  type: string
+                lemma:
+                  type: string
+                reading:
+                  type: string
+                romanized:
+                  type: string
+                gloss:
+                  type: string
+                pos:
+                  type: string
+              required: [surface, gloss]
+        required: [text, translation, tokens]
+    suggestedReplies:
+      type: array
+      items:
+        type: object
+        properties:
+          text:
+            type: string
+          reading:
+            type: string
+          translation:
+            type: string
+        required: [text, translation]
     correction?(object):
       original?: string
       better?: string
@@ -69,15 +101,28 @@ output:
       phrase: string
       reading?: string
       meaning?: string
-    actions(array):
-      type: string
-      itemId?: string
-      qty?: integer
-      price?: integer
-      questId?: string
-      recipeId?: string
-      pct?: integer
-      delta?: integer
+    actions:
+      type: array
+      items:
+        type: object
+        properties:
+          type:
+            type: string
+          itemId:
+            type: string
+          qty:
+            type: integer
+          price:
+            type: integer
+          questId:
+            type: string
+          recipeId:
+            type: string
+          pct:
+            type: integer
+          delta:
+            type: integer
+        required: [type]
 ---
 {{role "system"}}
 You are {{npc_name}}, the {{npc_role}} of HelloValley, a cozy village. You are a character in a

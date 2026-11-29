@@ -1,7 +1,7 @@
 import type { PlayerProfile } from "@hellovalley/shared";
 import type { User } from "firebase/auth";
 import { type CSSProperties, lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { checkOnDeviceAtLogin, setAiUser, startWarmUp } from "./ai/client";
+import { checkOnDeviceAtLogin, setAiUser } from "./ai/client";
 import { AuthGate } from "./auth/AuthGate";
 import { signOutUser } from "./auth/useAuth";
 import { uiLocaleFor } from "./i18n/i18n";
@@ -137,19 +137,12 @@ function Town({ user, profile }: { user: User; profile: PlayerProfile }) {
       stop?.();
     };
   }, [user, targetLang, profile.nativeLang]);
-  // Build plan M20: AI answers are cached in this player's IndexedDB; a returning player whose
-  // on-device model is still downloadable starts the download on a click or key press (startWarmUp does nothing otherwise).
+  // Build plan M20: AI answers are cached in this player's IndexedDB. When Chrome can run Gemini
+  // Nano but has not downloaded it, the AI status chip offers the download (the click starts it).
   useEffect(() => {
     setAiUser(user.uid);
     void checkOnDeviceAtLogin();
-    const gesture = () => startWarmUp();
-    window.addEventListener("pointerdown", gesture);
-    window.addEventListener("keydown", gesture);
-    return () => {
-      window.removeEventListener("pointerdown", gesture);
-      window.removeEventListener("keydown", gesture);
-      setAiUser(null);
-    };
+    return () => setAiUser(null);
   }, [user.uid]);
   const name = useAvatar((s) => s.profile?.name) ?? profile.name;
   // The API client pulls in shared schemas (zod): load it on first save, not in the entry chunk.

@@ -11,7 +11,7 @@ import {
   ResponseModality,
   type TemplateGenerativeModel,
 } from "firebase/ai";
-import { MODEL_IDS, ROUTING_TABLE, TASK_SCHEMAS } from "@hellovalley/shared";
+import { buildOnDeviceNpcTurnPrompt, MODEL_IDS, NPC_TURN_JSON_SCHEMA, ROUTING_TABLE, TASK_SCHEMAS } from "@hellovalley/shared";
 import type { ModelPort, ModelRequest } from "./hybrid";
 import { base64ToBytes } from "./pcm";
 import type { TemplateChatPort, TemplateGeneratePort } from "./templates";
@@ -48,6 +48,29 @@ export function createFirebaseTemplatePorts(getAi: () => AI): { chat: TemplateCh
       const result = await templates().generateContent({ templateId: request.templateId, templateVariables: request.variables });
       return result.response.text();
     },
+  };
+}
+
+/**
+ * NPC turns on Gemini Nano (Chrome's Prompt API through AI Logic, `ONLY_ON_DEVICE`). On-device
+ * inference is single-turn only, so the `npc-turn` template source is rendered here into one
+ * prompt with the history folded in (`buildOnDeviceNpcTurnPrompt`), and the answer is streamed
+ * under the template's output schema as the response constraint. Throws when Nano is not ready.
+ */
+export function createOnDeviceNpcChatPort(getAi: () => AI, templateSource: string): TemplateChatPort {
+  let model: GenerativeModel | null = null;
+  const nano = () =>
+    (model ??= getGenerativeModel(getAi(), {
+      mode: InferenceMode.ONLY_ON_DEVICE,
+      onDeviceParams: { promptOptions: { responseConstraint: NPC_TURN_JSON_SCHEMA } },
+    }));
+  return async function* (request) {
+    const prompt = buildOnDeviceNpcTurnPrompt(templateSource, request);
+    const result = await nano().generateContentStream(prompt, { signal: request.signal });
+    for await (const chunk of result.stream) {
+      const text = chunk.text();
+      if (text) yield text;
+    }
   };
 }
 

@@ -120,12 +120,16 @@ Set `PROJECT=hellovalley-app` in your Bash session before running commands that 
 
    | Template id | Source file |
    |---|---|
-   | `npc-turn-v1-0-0` | `packages/shared/src/ai/templates/npc-turn.prompt` |
-   | `npc-opener-v1-0-0` | `packages/shared/src/ai/templates/npc-opener.prompt` |
+   | `npc-turn-v1-0-1` | `packages/shared/src/ai/templates/npc-turn.prompt` |
+   | `npc-opener-v1-0-1` | `packages/shared/src/ai/templates/npc-opener.prompt` |
 
    The ids must match `PROMPT_TEMPLATE_IDS` in `packages/shared/src/ai/dotprompt.ts` and the defaults in
    `remoteconfig.template.json`. Paste the files as they are in git: the shared tests check the variables
-   against the builders. Lock or protect the templates if the console offers it.
+   against the builders. Lock or protect the templates if the console offers it. In output schemas, write
+   arrays of objects as JSON Schema (`type: array` / `items:`), not Picoschema `name(array):` with nested
+   fields: the AI Logic converter drops those fields and every call fails with a 400 ("schema at top-level
+   requires unspecified property"). "Create formatted test request" in the console shows the converted
+   schema without calling the model.
 3. Lower the **per-user rate limit**. In Google Cloud **IAM & Admin → Quotas**, filter on the Firebase AI Logic
    API (`firebasevertexai.googleapis.com`) and set the per-user generate-content quota to about **20 RPM**
    (the default is 100). Also review the Gemini API project quotas (architecture §9).
