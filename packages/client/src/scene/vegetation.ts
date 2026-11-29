@@ -172,7 +172,8 @@ export async function buildVegetation(
       id = geometries.push({ key, geometry }) - 1;
       ids.set(key, id);
     }
-    instances.push({ geometry: id, matrix: placementMatrix({ position: m.position, rot: m.rot, scale: [1, 1, 1] }) });
+    const s = m.scale ?? 1;
+    instances.push({ geometry: id, matrix: placementMatrix({ position: m.position, rot: m.rot, scale: [s, s, s] }) });
   }
   for (const t of tufts) {
     const key = `grass#${t.variant}`;

@@ -93,6 +93,13 @@ nine villagers on the square under 150. (The headroom was 5 % until every buildi
 the camera: the lanes round the buildings east of the road to their doors added ~9k triangles of
 terrain edge pieces.)
 
+The valley round the town (`scene/valleyMeshes.ts`, added after this table was measured) is not
+part of the town's triangle budget, but its meshes count in the draw-call estimate: three ground
+meshes (the firs' trunks merged in, no shadow casters) and the gorge water replace the old base
+walls, +3 draw calls net (110–112 per style, still within 112). Its ground is ~12k triangles; its
+110 firs (~40k triangles) join the vegetation batch, which culls them per instance, and the
+gameplay-view test counts the ones in view.
+
 What changed:
 
 - **Hidden ground faces culled at build time** (`tools/optimize-assets.mjs`

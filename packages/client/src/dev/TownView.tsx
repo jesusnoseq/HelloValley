@@ -58,10 +58,13 @@ const initialWeather = query.get("weather");
 if ((WEATHERS as readonly string[]).includes(initialWeather ?? "")) s.setWeather(initialWeather as Weather);
 const places = townPlaces();
 const initialFocus = query.get("focus");
+// `?at=x,z` looks at any point (the valley's edges, say) instead of a named place.
+const atQuery = (query.get("at") ?? "").split(",").map(Number);
+const at: Vec2 | null = atQuery.length === 2 && atQuery.every(Number.isFinite) ? [atQuery[0]!, atQuery[1]!] : null;
 const startFocus: Focus = initialFocus === "spawn" || (initialFocus !== null && initialFocus in places) ? (initialFocus as Focus) : "overview";
 
 function focusPoint(focus: Focus): Vec2 {
-  if (focus === "overview") return TOWN_CENTER;
+  if (focus === "overview") return at ?? TOWN_CENTER;
   if (focus === "spawn") return SPAWN_POINT;
   return places[focus];
 }
@@ -127,7 +130,7 @@ const pathLength = (p: readonly Vec2[]) => p.slice(1).reduce((n, q, k) => n + Ma
  * perf HUD, camera focus on any place (or the whole-town overview), the walkability grid overlay,
  * and click-to-path: a click on the ground runs A* from the spawn point. M12 adds a weather picker
  * (the shared schedule, or a pinned sun / rain / fog). Query parameters:
- * `?focus=overview|spawn|<place>&style=european&nav=1&t=0.2&speed=0&zoom=3&step=0&fx=0&weather=rain`.
+ * `?focus=overview|spawn|<place>&at=x,z&style=european&nav=1&t=0.2&speed=0&zoom=3&step=0&fx=0&weather=rain`.
  */
 export function TownView() {
   const style = useDiorama((st) => st.style);
@@ -138,7 +141,7 @@ export function TownView() {
   const [nav, setNav] = useState(query.get("nav") === "1");
   const [path, setPath] = useState<{ to: Vec2; points: Vec2[] | null } | null>(null);
   const [fx, fz] = focusPoint(focus);
-  const overview = focus === "overview";
+  const overview = focus === "overview" && !at;
 
   const pick = (p: Vec2) => {
     const grid = townNavGrid();

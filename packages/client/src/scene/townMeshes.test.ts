@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { Box3, Frustum, Matrix4, OrthographicCamera, Texture } from "three";
 import { describe, expect, it } from "vitest";
 import { difficultySigns, isPlantModule, SPAWN_POINT, STYLE_IDS, TERRAIN_TOP, TERRAIN_Y, TOWN_BOUNDS, TOWN_CENTER, TOWN_D, TOWN_W, townGrassTufts, townPlaces, townRenderPlan } from "@hellovalley/shared";
-import { CAMERA_PITCH_DEG, cameraOffset, degToRad, yawForStep, ZOOM_LEVELS } from "./cameraMath";
+import { CAMERA_FAR, CAMERA_NEAR, CAMERA_PITCH_DEG, cameraOffset, degToRad, yawForStep, ZOOM_LEVELS } from "./cameraMath";
 import { leafOffsets } from "./DifficultySigns";
 import { DRAW_CALL_BUDGET, estimateDrawCalls, TOWN_DRAW_CALLS_WITH_HEADROOM, TOWN_TRIANGLES_WITH_HEADROOM } from "./drawCalls";
 import { crowdDrawItems, planCrowd } from "./crowdPlan";
@@ -14,7 +14,8 @@ import { preloadStyle } from "./stylePreload";
 import { baseWallsGeometry, townDrawItems } from "./Town";
 import { OVERVIEW_VIEW_HEIGHT, SPAWN_TARGET } from "./townCamera";
 import { buildCommonLayer, buildStyleLayer, chunkOf, disposeTownLayer, flatQuads, sampleFlats, TOWN_CHUNK_X, TOWN_CHUNK_Z, type TownLayer } from "./townMeshes";
-import { buildVegetation, disposeVegetation } from "./vegetation";
+import { buildValleyLayer, valleyPlants } from "./valleyMeshes";
+import { buildVegetation, disposeVegetation, type VegetationBatch } from "./vegetation";
 
 const PUBLIC = new URL("../../public/", import.meta.url);
 const present = ["common", ...STYLE_IDS].every((k) => existsSync(fileURLToPath(new URL(`assets/kits/${k}/kit-manifest.json`, PUBLIC))));
@@ -33,25 +34,42 @@ function fetchFromPublic(url: string) {
 
 const loader = createKitLoader({ baseUrl: "/", fetchImpl: fetchFromPublic, loadTexture: () => Promise.resolve(new Texture()) });
 
-/** Triangles and meshes a 16:9 orthographic view at `viewHeight` around `target` would draw. */
-function onScreen(layers: readonly TownLayer[], target: [number, number], viewHeight: number, step = 0): { triangles: number; meshes: number } {
+/** The frustum of a 16:9 orthographic view at `viewHeight` around `target`. */
+function viewFrustum(target: [number, number], viewHeight: number, step = 0): Frustum {
   const aspect = 16 / 9;
-  const camera = new OrthographicCamera((-viewHeight * aspect) / 2, (viewHeight * aspect) / 2, viewHeight / 2, -viewHeight / 2, 0.1, 200);
+  const camera = new OrthographicCamera((-viewHeight * aspect) / 2, (viewHeight * aspect) / 2, viewHeight / 2, -viewHeight / 2, CAMERA_NEAR, CAMERA_FAR);
   const [ox, oy, oz] = cameraOffset(yawForStep(step), degToRad(CAMERA_PITCH_DEG));
   camera.position.set(target[0] + ox, oy, target[1] + oz);
   camera.lookAt(target[0], 0, target[1]);
   camera.updateMatrixWorld();
-  const frustum = new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  return new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+}
+
+/** Triangles and meshes a 16:9 orthographic view at `viewHeight` around `target` would draw. */
+function onScreen(layers: readonly TownLayer[], target: [number, number], viewHeight: number, step = 0): { triangles: number; meshes: number } {
+  const frustum = viewFrustum(target, viewHeight, step);
   let triangles = 0;
   let meshes = 0;
   for (const layer of layers) {
     for (const part of layer.parts) {
       if (!frustum.intersectsBox(part.geometry.boundingBox!)) continue;
       meshes++;
-      triangles += (part.geometry.index?.count ?? 0) / 3;
+      triangles += (part.geometry.index?.count ?? part.geometry.getAttribute("position").count) / 3;
     }
   }
   return { triangles, meshes };
+}
+
+/** Triangles of a vegetation batch's instances in that view (the BatchedMesh culls per instance). */
+function batchOnScreen(batch: VegetationBatch, target: [number, number], viewHeight: number, step = 0): number {
+  const frustum = viewFrustum(target, viewHeight, step);
+  let triangles = 0;
+  for (const i of batch.instances) {
+    const g = batch.geometries[i.geometry]!.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    if (frustum.intersectsSphere(g.boundingSphere!.clone().applyMatrix4(i.matrix))) triangles += (g.index?.count ?? g.getAttribute("position").count) / 3;
+  }
+  return triangles;
 }
 
 describe("town scene helpers", () => {
@@ -145,8 +163,14 @@ describe.skipIf(!present)("town meshes (common + style kits)", () => {
     expect(style.signs.length).toBeGreaterThan(0);
     expect(style.signs.length % 2).toBe(0);
 
-    // What gameplay views draw: the far zoom around the spawn point and the square (the
-    // vegetation batch counted whole, as if none of it were culled).
+    // The valley round the town (valleyMeshes.ts); its firs join the vegetation batch in the scene.
+    const samples = await sampleFlats(kit);
+    const valley = await buildValleyLayer(kit, samples);
+    const forest = await buildVegetation(kit, samples.ground.grass, valleyPlants(), []);
+
+    // What gameplay views draw: the far zoom around the spawn point and the square, with the
+    // valley (the town's vegetation counted whole, as if none of it were culled; the valley's
+    // firs, which share its batch, as the batch culls them: per instance).
     const far = ZOOM_LEVELS.at(-1)!.viewHeight;
     for (const [label, target] of [
       ["spawn", SPAWN_POINT],
@@ -154,9 +178,10 @@ describe.skipIf(!present)("town meshes (common + style kits)", () => {
       ["bridge", townPlaces().bridge],
     ] as const) {
       for (const step of [0, 1, 2, 3]) {
-        const view = onScreen([common, style], [target[0], target[1]], far, step);
-        expect(view.triangles + vegetation.triangles, `${label} step ${step}`).toBeLessThan(300_000);
-        expect(view.meshes).toBeLessThanOrEqual(meshes);
+        const view = onScreen([common, style, valley], [target[0], target[1]], far, step);
+        const firs = batchOnScreen(forest, [target[0], target[1]], far, step);
+        expect(view.triangles + vegetation.triangles + firs, `${label} step ${step}`).toBeLessThan(300_000);
+        expect(view.meshes).toBeLessThanOrEqual(meshes + valley.parts.length);
       }
     }
     // The overview sees everything.
@@ -165,18 +190,20 @@ describe.skipIf(!present)("town meshes (common + style kits)", () => {
 
     // Draw calls, upper bound: every mesh in view, every caster in the shadow camera, the post
     // stack, and the local player's avatar and click marker (M13).
-    const calls = estimateDrawCalls([...townDrawItems(common, style, vegetation), ...playerDrawItems()]);
+    const calls = estimateDrawCalls([...townDrawItems(common, style, vegetation, valley), ...playerDrawItems()]);
     expect(calls.total, JSON.stringify(calls)).toBeLessThan(DRAW_CALL_BUDGET);
     // M37: room left for the villagers and a crowd of remote players (scene/crowdPlan.ts).
     expect(calls.total, JSON.stringify(calls)).toBeLessThanOrEqual(TOWN_DRAW_CALLS_WITH_HEADROOM);
     // A full 40-player shard and all nine villagers on the square, everyone in view.
     const square = townPlaces().town_square;
     const members = Array.from({ length: 49 }, (_, i) => ({ id: `c${i}`, x: square[0] + (i % 7) - 3, z: square[1] + Math.floor(i / 7) - 3 }));
-    const crowded = estimateDrawCalls([...townDrawItems(common, style, vegetation), ...playerDrawItems(), ...crowdDrawItems(planCrowd(square, members))]);
+    const crowded = estimateDrawCalls([...townDrawItems(common, style, vegetation, valley), ...playerDrawItems(), ...crowdDrawItems(planCrowd(square, members))]);
     expect(crowded.total, JSON.stringify(crowded)).toBeLessThan(DRAW_CALL_BUDGET);
     disposeTownLayer(common);
     disposeTownLayer(style);
+    disposeTownLayer(valley);
     disposeVegetation(vegetation);
+    disposeVegetation(forest);
   });
 
   it("batches every plant canopy and grass cluster with a sway weight", async () => {

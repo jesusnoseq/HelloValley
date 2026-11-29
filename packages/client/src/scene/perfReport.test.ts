@@ -10,6 +10,7 @@ import { createKitLoader } from "./kitLoader";
 import { playerDrawItems } from "./playerDraw";
 import { townDrawItems } from "./Town";
 import { buildCommonLayer, buildStyleLayer, castsShadow, disposeTownLayer, sampleFlats } from "./townMeshes";
+import { buildValleyLayer } from "./valleyMeshes";
 import { buildVegetation, disposeVegetation } from "./vegetation";
 
 /**
@@ -40,7 +41,10 @@ describe.skipIf(!present)("perf report", () => {
     const loader = createKitLoader({ baseUrl: "/", fetchImpl: fetchFromPublic, loadTexture: () => Promise.resolve(new Texture()) });
     const kit = await loader.load("common");
     const common = await buildCommonLayer(kit);
-    const vegetation = await buildVegetation(kit, (await sampleFlats(kit)).ground.grass);
+    const samples = await sampleFlats(kit);
+    const vegetation = await buildVegetation(kit, samples.ground.grass);
+    // The mountains round the town: drawn in every view of it, but outside the town's own budget.
+    const valley = await buildValleyLayer(kit, samples);
     const square = townPlaces().town_square;
     const crowd = planCrowd(
       square,
@@ -49,13 +53,13 @@ describe.skipIf(!present)("perf report", () => {
     const styles = [];
     for (const style of STYLE_IDS) {
       const layer = await buildStyleLayer(await loader.loadStyle(style), kit);
-      const items = [...townDrawItems(common, layer, vegetation), ...playerDrawItems()];
+      const items = [...townDrawItems(common, layer, vegetation, valley), ...playerDrawItems()];
       const town = estimateDrawCalls(items);
       const crowded = estimateDrawCalls([...items, ...crowdDrawItems(crowd)]);
       const triangles = common.triangles + layer.triangles + vegetation.triangles;
       styles.push({
         style,
-        triangles: { total: triangles, common: common.triangles, style: layer.triangles, vegetation: vegetation.triangles, budget: TRIANGLE_BUDGET },
+        triangles: { total: triangles, common: common.triangles, style: layer.triangles, vegetation: vegetation.triangles, valley: valley.triangles, budget: TRIANGLE_BUDGET },
         meshes: { common: common.parts.length, style: layer.parts.length, shadowCasters: [...common.parts, ...layer.parts].filter(castsShadow).length },
         drawCalls: { town, fullShard: crowded, budget: DRAW_CALL_BUDGET },
       });
@@ -64,6 +68,7 @@ describe.skipIf(!present)("perf report", () => {
       disposeTownLayer(layer);
     }
     disposeTownLayer(common);
+    disposeTownLayer(valley);
     disposeVegetation(vegetation);
     const out = process.env.HV_PERF_REPORT;
     if (out) writeFileSync(out, `${JSON.stringify({ measuredAt: new Date().toISOString(), crowd: { members: 49, draws: crowd.draws, full: crowd.lod.size - crowd.impostors.length }, styles }, null, 2)}\n`);

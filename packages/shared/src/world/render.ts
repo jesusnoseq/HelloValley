@@ -21,6 +21,8 @@ export interface TownModulePlacement {
   /** Module pivot in the town frame (y included) and quarter turns about +Y. */
   position: Vec3;
   rot: number;
+  /** Uniform scale about the pivot (the valley's firs, valley.ts); 1 when absent. */
+  scale?: number;
   /**
    * The prop looks different in other styles (dressing.ts): the client draws it with the style
    * layer, which is rebuilt on a style switch. Undressed modules are the same in every style.

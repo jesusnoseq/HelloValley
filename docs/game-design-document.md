@@ -145,6 +145,7 @@ The town is a compact diorama (about 120 × 90 m). Buildings line one winding ro
 - **Town Hall** (Mayor) closes the north side of the square, by the bridge. Its board holds the daily requests.
 - **River** crosses the whole map, with one stone bridge and a fishing dock. The Elder often fishes on the dock.
 - **Hill** across the river: Library (Librarian) and the Elder's cottage.
+- **Valley**: a ring of mountains closes the map, so it never ends in a cut edge. Meadows at the town's edge rise through a fir forest to rock and snowy peaks, and the river leaves through a gorge at each end. It is scenery only: nobody walks there, and the slopes stay low enough near the town that they never hide anyone from the camera at any of its four facings (`shared/world/valley.ts`).
 
 Every building faces the same way (east, towards the default camera), so the player always sees its door without turning the view. A cobbled lane (a dirt one on the hill) leads from the road to each door that does not open onto it.
 

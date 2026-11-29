@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type BatchedMesh, BufferAttribute, BufferGeometry, type Material, MeshStandardMaterial } from "three";
-import { COMMON_KIT_ID, difficultySigns, type StyleId, TOWN_BOUNDS } from "@hellovalley/shared";
+import { type BatchedMesh, BufferAttribute, BufferGeometry, type Material } from "three";
+import { COMMON_KIT_ID, difficultySigns, isPlantModule, type StyleId, TOWN_BOUNDS, townRenderPlan } from "@hellovalley/shared";
 import { useDiorama } from "../state/dioramaStore";
 import { DifficultySigns } from "./DifficultySigns";
 import type { DrawItem } from "./drawCalls";
@@ -8,6 +8,7 @@ import { type KitLoader, kitLoader, type LoadedKit } from "./kitLoader";
 import { SignIcons } from "./SignIcons";
 import { createRiverMaterial, disposeRiverMaterial } from "./riverMaterial";
 import { buildCommonLayer, buildStyleLayer, castsShadow, disposeTownLayer, sampleFlats, type TownLayer } from "./townMeshes";
+import { buildValleyLayer, valleyPlants } from "./valleyMeshes";
 import { buildVegetation, createSwayMaterial, createVegetationMesh, disposeVegetation, type VegetationBatch } from "./vegetation";
 
 interface Loaded {
@@ -17,10 +18,13 @@ interface Loaded {
   layer: TownLayer;
   /** The swaying canopies and grass (common layer only). */
   vegetation?: VegetationBatch;
+  /** The mountains round the town (common layer only, valleyMeshes.ts). */
+  valley?: TownLayer;
 }
 
 function disposeLoaded(loaded: Loaded): void {
   disposeTownLayer(loaded.layer);
+  if (loaded.valley) disposeTownLayer(loaded.valley);
   if (loaded.vegetation) disposeVegetation(loaded.vegetation);
 }
 
@@ -68,7 +72,9 @@ export function useTownLayers(style: StyleId, loader: KitLoader = kitLoader): { 
   const loadCommon = useCallback(async () => {
     const kit = await loader.load(COMMON_KIT_ID);
     const [layer, samples] = await Promise.all([buildCommonLayer(kit), sampleFlats(kit)]);
-    return { kit, kits: new Map([[kit.id, kit]]), layer, vegetation: await buildVegetation(kit, samples.ground.grass) };
+    const plants = [...townRenderPlan().modules.filter((m) => m.kit === "common" && !m.dressed && isPlantModule(m.module)), ...valleyPlants()];
+    const [valley, vegetation] = await Promise.all([buildValleyLayer(kit, samples), buildVegetation(kit, samples.ground.grass, plants)]);
+    return { kit, kits: new Map([[kit.id, kit]]), layer, valley, vegetation };
   }, [loader]);
   const loadStyle = useCallback(async () => {
     const [kit, common] = await Promise.all([loader.loadStyle(style), loader.load(COMMON_KIT_ID)]);
@@ -79,8 +85,8 @@ export function useTownLayers(style: StyleId, loader: KitLoader = kitLoader): { 
   return { common, style: styled };
 }
 
-function LayerMeshes({ loaded, water }: { loaded: Loaded; water?: Material }) {
-  const { kit, kits, layer } = loaded;
+function LayerMeshes({ loaded, layer = loaded.layer, water }: { loaded: Loaded; layer?: TownLayer; water?: Material }) {
+  const { kit, kits } = loaded;
   return (
     <>
       {layer.parts.map((part) => (
@@ -121,10 +127,10 @@ function Vegetation({ batch, material }: { batch: VegetationBatch; material: Mat
   return <primitive object={mesh} />;
 }
 
-/** Depth of the diorama base under the ground. */
+/** Depth of a diorama base under the ground (the town's own is the valley's cut edge, valleyMeshes.ts). */
 export const BASE_DEPTH = 1.6;
 
-/** The four outer walls of the diorama base (no top or bottom, so nothing is hidden). */
+/** The four outer walls of a diorama base (no top or bottom, so nothing is hidden); interiors use it. */
 export function baseWallsGeometry(bounds: readonly number[] = TOWN_BOUNDS, depth = BASE_DEPTH): BufferGeometry {
   const [x0, z0, x1, z1] = bounds as [number, number, number, number];
   const top = 0;
@@ -156,16 +162,15 @@ export function baseWallsGeometry(bounds: readonly number[] = TOWN_BOUNDS, depth
  * Every mesh the town and its weather put in the scene, for the draw-call estimate (keep in step
  * with what `Town`, `Weather` and `DioramaCanvas` render).
  */
-export function townDrawItems(common: TownLayer, style: TownLayer, vegetation: VegetationBatch | null): DrawItem[] {
+export function townDrawItems(common: TownLayer, style: TownLayer, vegetation: VegetationBatch | null, valley?: TownLayer): DrawItem[] {
   const items: DrawItem[] = [];
-  for (const layer of [common, style]) {
+  for (const layer of valley ? [common, style, valley] : [common, style]) {
     for (const p of layer.parts) items.push({ label: `${layer.kitId}:${p.kit}:${p.chunk}:${p.kind}`, castShadow: castsShadow(p) });
   }
   if (vegetation && vegetation.instances.length > 0) items.push({ label: "vegetation", castShadow: true });
   for (const v of style.vegetation) if (v.batch.instances.length > 0) items.push({ label: `vegetation ${v.kit}`, castShadow: true });
   for (const icon of new Set(style.signs.map((s) => s.icon))) items.push({ label: `sign icon ${icon}`, castShadow: false });
   items.push({ label: "difficulty sign posts", castShadow: true }, { label: "difficulty sign leaves", castShadow: false });
-  items.push({ label: "diorama base", castShadow: false });
   items.push({ label: "rain", castShadow: false });
   return items;
 }
@@ -182,21 +187,14 @@ export interface TownProps {
  * The whole town (GDD §4.1, build plan M11): merged terrain and nature chunks from the common kit
  * with the river shader on their water (M12), the swaying vegetation batch, the ten buildings and
  * street furniture in the active style kit, the props the style dresses differently (M34), shop
- * sign icons, the leaf difficulty signs and the diorama base. Switching the style swaps only the
+ * sign icons, the leaf difficulty signs, and the valley's mountains round it all (valleyMeshes.ts),
+ * whose firs sway with the town's plants. Switching the style swaps only the
  * style layer; the old one stays on screen until the new one is built.
  */
 export function Town({ style, loader, visible = true }: TownProps) {
   const storeStyle = useDiorama((s) => s.style);
   const { common, style: styled } = useTownLayers(style ?? storeStyle, loader);
   const signs = useMemo(() => difficultySigns(), []);
-  const base = useMemo(() => ({ geometry: baseWallsGeometry(), material: new MeshStandardMaterial({ color: "#8a6a52", roughness: 1 }) }), []);
-  useEffect(
-    () => () => {
-      base.geometry.dispose();
-      base.material.dispose();
-    },
-    [base],
-  );
   const river = useMemo(() => createRiverMaterial(), []);
   useEffect(() => () => disposeRiverMaterial(river), [river]);
   const atlas = common?.kit.atlas ?? null;
@@ -210,6 +208,7 @@ export function Town({ style, loader, visible = true }: TownProps) {
   return (
     <group name="town" visible={visible}>
       {common ? <LayerMeshes loaded={common} water={river} /> : null}
+      {common?.valley ? <LayerMeshes loaded={common} layer={common.valley} water={river} /> : null}
       {common?.vegetation ? <Vegetation batch={common.vegetation} material={sway} /> : null}
       {styled ? (
         <>
@@ -221,7 +220,6 @@ export function Town({ style, loader, visible = true }: TownProps) {
         </>
       ) : null}
       <DifficultySigns signs={signs} />
-      <mesh geometry={base.geometry} material={base.material} receiveShadow />
     </group>
   );
 }

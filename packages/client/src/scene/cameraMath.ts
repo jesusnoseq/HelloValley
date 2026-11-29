@@ -12,11 +12,12 @@ export const FACINGS = 4;
 
 /**
  * Distance from the look-at target to the camera. An orthographic camera's size does not depend on
- * it; it only has to keep the whole diorama between the near and far planes.
+ * it; it only has to keep the whole diorama between the near and far planes, including the valley's
+ * mountains between the camera and the town (shared/world/valley.ts; a test checks the planes).
  */
-export const CAMERA_DISTANCE = 60;
+export const CAMERA_DISTANCE = 170;
 export const CAMERA_NEAR = 0.1;
-export const CAMERA_FAR = 200;
+export const CAMERA_FAR = 500;
 
 export interface ZoomLevel {
   id: "closest" | "closer" | "near" | "mid" | "far";
