@@ -324,7 +324,8 @@ export async function buildStyleLayer(kit: LoadedKit, common: LoadedKit): Promis
     const placed = await Promise.all(assembled.placements.map(async (p) => ({ p, parts: await kit.variantParts(p.module, p.variant) })));
     for (const { p, parts } of placed) {
       local.multiplyMatrices(building, placementMatrix(p));
-      buckets.addParts(parts, local, chunk, false, kit.id, true);
+      // Benches and other freestanding props can come from a building recipe too.
+      buckets.addParts(parts, local, chunk, false, kit.id, p.role !== "prop");
       if (!p.icon) continue;
       for (const s of kit.module(p.module).sockets) {
         if (s.name !== "icon" && s.name !== "icon_back") continue;
