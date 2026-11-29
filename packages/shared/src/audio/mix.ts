@@ -13,8 +13,8 @@ export interface AudioVolumes {
 export const AUDIO_CHANNELS = ["music", "voice", "sfx"] as const satisfies readonly (keyof AudioVolumes)[];
 export type AudioChannel = (typeof AUDIO_CHANNELS)[number];
 
-/** Music a little under the voices: the NPC lines are the point of the game. */
-export const DEFAULT_AUDIO_VOLUMES: Readonly<AudioVolumes> = { music: 0.6, voice: 1, sfx: 0.8 };
+/** Keep music in the background so NPC dialogue stays front and center. */
+export const DEFAULT_AUDIO_VOLUMES: Readonly<AudioVolumes> = { music: 0.3, voice: 1, sfx: 0.8 };
 
 export function clampVolume(v: unknown, fallback: number): number {
   return typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : fallback;
