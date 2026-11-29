@@ -13,6 +13,7 @@ import {
   isInteriorId,
 } from "./interiors";
 import {
+  AUTO_RUN_AFTER_S,
   clampDirection,
   followPath,
   headingFor,
@@ -209,6 +210,8 @@ export class PlayerController {
   state: PlayerState;
   private input: Vec2 = [0, 0];
   private running = false;
+  /** Seconds the walker has kept moving without stopping (AUTO_RUN_AFTER_S turns a walk into a run). */
+  private movingFor = 0;
   private path: PathFollow | null = null;
   private pathDoor: DoorLink | null = null;
   private pushTime = 0;
@@ -274,6 +277,7 @@ export class PlayerController {
   /** Put the walker somewhere (spawn, server correction). Cancels paths and transitions. */
   teleport(point: SpacePoint): void {
     this.state = { ...point, pos: [point.pos[0], point.pos[1]], motion: "idle" };
+    this.movingFor = 0;
     this.path = null;
     this.pathDoor = null;
     this.pending = null;
@@ -290,8 +294,16 @@ export class PlayerController {
   /** Advance `dt` seconds. Returns a door when the walker has just walked into one. */
   update(dt: number): DoorLink | null {
     if (this.pending) return null;
+    const door = this.step(dt);
+    // Keep walking for AUTO_RUN_AFTER_S and the walker runs; stopping (or a door) walks again.
+    this.movingFor = this.state.motion === "idle" ? 0 : this.movingFor + dt;
+    return door;
+  }
+
+  private step(dt: number): DoorLink | null {
     const grid = this.grids(this.state.space);
-    const speed = (this.running ? RUN_SPEED_MPS : WALK_SPEED_MPS) * (Number.isFinite(this.speedFactor) && this.speedFactor > 0 ? this.speedFactor : 1);
+    const running = this.running || this.movingFor >= AUTO_RUN_AFTER_S;
+    const speed = (running ? RUN_SPEED_MPS : WALK_SPEED_MPS) * (Number.isFinite(this.speedFactor) && this.speedFactor > 0 ? this.speedFactor : 1);
     let intent: Vec2 = [0, 0];
     let candidates: readonly DoorLink[] = spaceDoors(this.state.space);
 
@@ -299,14 +311,14 @@ export class PlayerController {
       intent = this.input;
       const mag = Math.hypot(intent[0], intent[1]);
       this.state.pos = moveWithCollisions(grid, this.state.pos, [intent[0] * speed * dt, intent[1] * speed * dt]);
-      this.state.motion = this.running && mag > 0.5 ? "run" : "walk";
+      this.state.motion = running && mag > 0.5 ? "run" : "walk";
     } else if (this.path) {
       // Doors only fire for the door a path was aimed at, not ones it passes.
       candidates = this.pathDoor ? [this.pathDoor] : [];
       const r = followPath(grid, this.state.pos, this.path, speed, dt);
       this.state.pos = r.pos;
       intent = r.dir;
-      this.state.motion = r.done ? "idle" : this.running ? "run" : "walk";
+      this.state.motion = r.done ? "idle" : running ? "run" : "walk";
       if (r.done || r.stuck) {
         this.path = null;
         if (!this.pathDoor) this.state.motion = "idle";
@@ -317,7 +329,7 @@ export class PlayerController {
       candidates = [door];
       intent = door.toward;
       this.state.pos = moveWithCollisions(grid, this.state.pos, [intent[0] * speed * dt, intent[1] * speed * dt]);
-      this.state.motion = this.running ? "run" : "walk";
+      this.state.motion = running ? "run" : "walk";
       this.pushTime += dt;
       if (this.pushTime > DOOR_PUSH_S) {
         this.pathDoor = null;

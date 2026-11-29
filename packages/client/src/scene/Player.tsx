@@ -89,7 +89,8 @@ function clipTimings(manifest: CharacterManifest): ClipTimings {
 }
 
 /**
- * The local player (build plan M13, M15): WASD / arrows walk relative to the screen (Shift runs),
+ * The local player (build plan M13, M15): WASD / arrows walk relative to the screen (Shift runs,
+ * and so does walking on for AUTO_RUN_AFTER_S),
  * a left click on the ground walks there along an A* path, and walking into a door fades into
  * that building's interior (or back out). The avatar is built from the profile's appearance
  * (or the mirror's live preview) with a name tag, and its clips follow the shared

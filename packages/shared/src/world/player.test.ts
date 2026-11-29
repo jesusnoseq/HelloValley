@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BUILDING_RECIPE_IDS, type BuildingRecipeId } from "../buildings/schema";
 import { INTERIOR_IDS, INTERIOR_LAYOUTS, interiorForBuilding } from "./interiors";
-import { circleFits } from "./movement";
+import { AUTO_RUN_AFTER_S, circleFits, RUN_SPEED_MPS, WALK_SPEED_MPS } from "./movement";
 import {
   buildingExitPoint,
   type DoorLink,
@@ -157,6 +157,38 @@ describe("player controller", () => {
     expect(a.state.motion).toBe("walk");
     expect(b.state.motion).toBe("run");
     expect(dist(b.state.pos, from)).toBeGreaterThan(dist(a.state.pos, from) * 1.5);
+  });
+
+  it("breaks into a run after walking for AUTO_RUN_AFTER_S, and walks again after stopping", () => {
+    const open = new PlayerController({ space: "town", pos: SPAWN_POINT, heading: 0 });
+    open.setInput([0, -1]);
+    let t = 0;
+    for (; t + DT < AUTO_RUN_AFTER_S - 1e-9; t += DT) {
+      open.update(DT);
+      expect(open.state.motion, `at ${t.toFixed(2)} s`).toBe("walk");
+    }
+    open.update(DT);
+    open.update(DT);
+    expect(open.state.motion).toBe("run");
+    const before = [...open.state.pos] as Vec2;
+    open.update(0.1);
+    expect(dist(open.state.pos, before)).toBeCloseTo(RUN_SPEED_MPS * 0.1, 5);
+
+    open.setInput([0, 0]);
+    open.update(DT);
+    expect(open.state.motion).toBe("idle");
+    open.setInput([0, -1]);
+    const restart = [...open.state.pos] as Vec2;
+    open.update(0.1);
+    expect(open.state.motion).toBe("walk");
+    expect(dist(open.state.pos, restart)).toBeCloseTo(WALK_SPEED_MPS * 0.1, 5);
+
+    // A teleport (spawn, server correction) starts from a walk too.
+    for (let k = 0; k < 3 / DT; k++) open.update(DT);
+    expect(open.state.motion).toBe("run");
+    open.teleport({ space: "town", pos: SPAWN_POINT, heading: 0 });
+    open.update(DT);
+    expect(open.state.motion).toBe("walk");
   });
 
   // Build plan M13 acceptance: walk from the apartment to every building and inside it, then back.

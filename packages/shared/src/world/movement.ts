@@ -14,6 +14,8 @@ export const PLAYER_RADIUS_M = 0.22;
 /** Walking and running speeds in metres per second (GDD §10: Shift = run). */
 export const WALK_SPEED_MPS = 2.2;
 export const RUN_SPEED_MPS = 4.2;
+/** Seconds of continuous walking before a walker breaks into a run without Shift. */
+export const AUTO_RUN_AFTER_S = 1.5;
 /** Longest sub-step of one move, so a fast or long frame cannot tunnel through a 0.5 m cell. */
 export const MAX_MOVE_STEP_M = 0.1;
 /** A path waypoint counts as reached within this distance. */

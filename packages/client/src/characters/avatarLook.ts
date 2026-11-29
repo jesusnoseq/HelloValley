@@ -12,8 +12,18 @@ export function avatarLook(appearance: AvatarAppearance): CharacterLook {
   return { animal: appearance.animal, furTint: appearance.colors.fur, shirt: "cream", trousers: "cream" };
 }
 
+/**
+ * Playback rate of the walk clip on player avatars: a little quicker than authored so the steps
+ * keep up with WALK_SPEED_MPS (and land with the 0.42 s footstep sounds). NPCs walk slower and
+ * keep the authored rate.
+ */
+export const AVATAR_WALK_TIME_SCALE = 1.2;
+
 export function assembleAvatar(assets: CharacterAssets, appearance: AvatarAppearance): Character {
-  return assembleCharacter(assets, avatarLook(appearance), appearanceHex(appearance));
+  const character = assembleCharacter(assets, avatarLook(appearance), appearanceHex(appearance));
+  const walk = character.actions.get("walk");
+  if (walk) walk.timeScale = AVATAR_WALK_TIME_SCALE;
+  return character;
 }
 
 /** Re-tints fur and clothes in place (same animal). */
