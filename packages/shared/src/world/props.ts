@@ -38,7 +38,7 @@ export const TOWN_PROPS = {
   fence: { kit: "style", w: 1, d: 1, blocks: [0, -0.15, 1, 0], solid: true },
   stair: { kit: "style", w: 1, d: 1, blocks: [0, -1, 1, 0], solid: true },
   // Common kit (M06).
-  fountain: { kit: "common", w: 2, d: 2, blocks: [0.05, -1.96, 1.96, -0.04], solid: true },
+  fountain: { kit: "common", w: 2, d: 2, blocks: [0.04, -1.96, 1.96, -0.04], solid: true },
   notice_board: { kit: "common", w: 2, d: 1, blocks: [0.09, -0.81, 1.91, -0.19], solid: true },
   market_stall: { kit: "common", w: 2, d: 2, blocks: [0.04, -1.96, 1.96, -0.04], solid: true },
   crate: { kit: "common", w: 1, d: 1, blocks: [0.15, -0.85, 0.85, -0.15], solid: true },

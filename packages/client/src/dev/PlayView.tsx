@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import {
   AppearanceUpdateRequestSchema,
   BUILDING_RECIPE_IDS,
@@ -19,8 +18,7 @@ import { TOWN_SHADOW_EXTENT } from "../scene/townCamera";
 import { TOWN_START, World } from "../scene/World";
 import { avatarStore } from "../state/avatarStore";
 import { placementStore } from "../state/placementStore";
-import { dioramaStore, useDiorama } from "../state/dioramaStore";
-import { useWorld } from "../state/worldStore";
+import { dioramaStore } from "../state/dioramaStore";
 import { ApartmentHud } from "../ui/apartment/ApartmentHud";
 import { FadeOverlay } from "../ui/FadeOverlay";
 import { MirrorLayer } from "../ui/mirror/MirrorLayer";
@@ -28,21 +26,6 @@ import type { SaveAppearance } from "../ui/mirror/MirrorPanel";
 import { ConversationLayer } from "../ui/conversation/ConversationLayer";
 import { InventoryLayer } from "../ui/inventory/InventoryLayer";
 import { PerfHud } from "../ui/PerfHud";
-
-const panel: CSSProperties = {
-  position: "fixed",
-  left: 8,
-  bottom: 8,
-  display: "grid",
-  gap: 6,
-  maxWidth: 360,
-  padding: "8px 12px",
-  borderRadius: 8,
-  background: "rgba(255, 250, 240, 0.9)",
-  color: "#3d3a44",
-  font: "13px/1.4 system-ui, sans-serif",
-  boxShadow: "0 2px 10px rgba(0, 0, 0, 0.15)",
-};
 
 const query = new URLSearchParams(window.location.search);
 const s = dioramaStore.getState();
@@ -109,8 +92,6 @@ const fakeSave: SaveAppearance = async (request) => {
  * M26: the hotbar and the bag (Tab) show, empty and offline (no TownRoom to send `inventory:state`).
  */
 export function PlayView() {
-  const space = useWorld((st) => st.space);
-  const zoomLevel = useDiorama((st) => st.zoomLevel);
   return (
     <DioramaView shadowExtent={TOWN_SHADOW_EXTENT} world={<World start={START} />}>
       <FadeOverlay />
@@ -119,13 +100,6 @@ export function PlayView() {
       <ConversationLayer />
       <InventoryLayer />
       <PerfHud />
-      <div style={panel}>
-        <strong>Play (M13, M15, M17)</strong>
-        <span>
-          space: {space} · zoom: {ZOOM_LEVELS[zoomLevel]!.id}
-        </span>
-        <span>WASD / arrows walk, Shift runs, click to walk there, click a building or walk into its door to enter. Q/E rotate, wheel zooms. 1–5 emote; F at the apartment mirror changes your look.</span>
-      </div>
     </DioramaView>
   );
 }

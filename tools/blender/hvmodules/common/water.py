@@ -353,8 +353,7 @@ class DockFishing(CommonModule):
 
 @register
 class Fountain(CommonModule):
-    """A 2 x 2 town-square fountain: a stone basin with a central column and one or two bowls.
-    The water surfaces are a separate ``water`` mesh."""
+    """The Frog Cavalier: a marble double portrait above a carved village well."""
 
     id = "fountain"
     footprint = Footprint(w=2, d=2, h=2.0)
@@ -365,52 +364,85 @@ class Fountain(CommonModule):
     )
 
     def variant_params(self, style, variant, rng):
-        return {
-            "basin": pick(rng, ("round", "octagon", "round"), variant),
-            "tiers": pick(rng, (2, 1, 1), variant),
-            "stone": pick(rng, (0, 1, 2), variant),
-            "top": pick(rng, ("spout", "ball", "flowers"), variant),
-        }
+        return {"stone": pick(rng, (0, 1, 2), variant), "jet_lift": (0.10, 0.14, 0.18)[variant % 3]}
 
     def build(self, ctx, variant, params, rng):
+        from hvkit.blender.shapes import Paint
+        from hvkit.solids import tube
+
         b = ctx.builder(self, variant, rng)
         w = ctx.builder(self, variant, rng, "water")
         stone = ctx.paint("stone", params["stone"], tile="stone")
         trim = ctx.paint("stone", (params["stone"] + 1) % 3, tile="stone")
         water = ctx.paint("water", 0, tile="plain", material="water")
-        c = (1.0, 1.0)
-        sides = 16 if params["basin"] == "round" else 8
-        r = 0.95
-        b.cylinder((c[0], c[1], 0.0), r, 0.42, stone, sides=sides, bevel=0.03)
-        b.cylinder((c[0], c[1], 0.42), r - 0.02, 0.05, trim, sides=sides, radius_top=r - 0.06, bevel=0.0)
-        w.cylinder((c[0], c[1], 0.3), r - 0.12, 0.12, water, sides=sides, bevel=0.0, noise=0.0)
-        b.cylinder((c[0], c[1], 0.3), 0.16, 0.12, trim, sides=8, radius_top=0.13, bevel=0.0)
-        z = 0.42
-        col_h = 0.6 if params["tiers"] == 2 else 0.75
-        b.cylinder((c[0], c[1], z), 0.11, col_h, stone, sides=8, radius_top=0.08, bevel=0.0)
-        z += col_h
-        bowl_r = 0.48
-        b.cylinder((c[0], c[1], z - 0.12), 0.1, 0.12, trim, sides=10, radius_top=bowl_r, bevel=0.0)
-        b.cylinder((c[0], c[1], z), bowl_r, 0.06, trim, sides=12, bevel=0.0)
-        w.cylinder((c[0], c[1], z + 0.02), bowl_r - 0.06, 0.05, water, sides=12, bevel=0.0, noise=0.0)
-        z += 0.06
-        if params["tiers"] == 2:
-            b.cylinder((c[0], c[1], z), 0.07, 0.35, stone, sides=8, radius_top=0.05, bevel=0.0)
-            z += 0.35
-            b.cylinder((c[0], c[1], z - 0.08), 0.06, 0.08, trim, sides=10, radius_top=0.26, bevel=0.0)
-            b.cylinder((c[0], c[1], z), 0.26, 0.05, trim, sides=10, bevel=0.0)
-            w.cylinder((c[0], c[1], z + 0.02), 0.21, 0.04, water, sides=10, bevel=0.0, noise=0.0)
-            z += 0.05
-        if params["top"] == "spout":
-            b.cylinder((c[0], c[1], z), 0.05, 0.16, trim, sides=8, radius_top=0.03, bevel=0.0)
-            w.blob((c[0], c[1], z + 0.2), 0.06, water, scale=(1.0, 1.0, 1.4), wobble=0.0)
-        elif params["top"] == "ball":
-            b.blob((c[0], c[1], z + 0.13), 0.13, trim, subdivisions=2, wobble=0.0)
-        else:
-            flowers = [ctx.paint("flowers", i, tile="plain") for i in range(3)]
-            for k in range(6):
-                a = 2 * math.pi * k / 6
-                b.blob((c[0] + 0.3 * math.cos(a), c[1] + 0.3 * math.sin(a), z + 0.05), 0.06, flowers[k % 3], wobble=0.1)
+        ivory = Paint((.95, .93, .87, 1), "plaster", jitter=.018)
+        pearl = Paint((.78, .75, .84, 1), "plaster", jitter=.018)
+        gold = Paint((.94, .75, .46, 1), "plain")
+        ink = Paint((.16, .14, .18, 1), "plain")
+
+        def oval(x, y, z, rx, ry, rz, paint=ivory, detail=1):
+            b.blob((1+x, 1+y, z), 1, paint, scale=(rx, ry, rz), subdivisions=detail, wobble=0)
+
+        def stroke(points, radii, paint, sides=5, mesh=b):
+            mesh.solid(tube([(1+x, 1+y, z) for x, y, z in points], radii, sides), paint,
+                       smooth=True, bevel=0, noise=0)
+
+        # Revolved coping rolls over into the pool; the rim never caps the water.
+        n = 20
+        profile = [(.83, 0), (.92, .045), (.88, .10), (.91, .31), (.96, .35), (.95, .42), (.88, .45), (.81, .41), (.79, .22)]
+        verts = [(1+r*math.cos(i*math.tau/n), 1+r*math.sin(i*math.tau/n), z) for r,z in profile for i in range(n)]
+        for j in range(len(profile)-1):
+            faces = [[i, (i+1)%n, n+(i+1)%n, n+i] for i in range(n)]
+            b.solid((verts[j*n:(j+2)*n], faces), trim if j in (0,4,5,6) else stone, bevel=0, noise=0)
+        w.cylinder((1,1,.26), .83, .075, water, sides=n, bevel=0, noise=0)
+        b.cylinder((1,1,.30), .28, .22, stone, sides=12, radius_top=.33, bevel=0)
+        b.cylinder((1,1,.52), .39, .08, trim, sides=16, radius_top=.38, bevel=0)
+
+        # A repeating pointed lozenge cut in shallow relief on the outer frieze.
+        for i in range(0,n,2):
+            a = (i+.5)*math.tau/n
+            c,s = math.cos(a), math.sin(a)
+            motif = [(1+r*c-u*s,1+r*s+u*c,z) for r,u,z in [(.88,-.075,.21),(.89,0,.27),(.88,.075,.21),(.88,0,.15),(.91,0,.21)]]
+            b.solid((motif, [[p,(p+1)%4,4] for p in range(4)]), trim, bevel=0, noise=0)
+
+        # Hooves, hocks, barrel, arching neck and a single champagne horn.
+        for x in (-.22,.19):
+            for y in (-.105,.105):
+                stroke([(x,y,.60),(x-.015,y,.76),(x+.025,y,.91),(x,y,1.04)], [.056,.044,.061,.084], ivory)
+        oval(-.035,0,1.025,.365,.17,.205,detail=2)
+        stroke([(.16,0,1.04),(.23,0,1.21),(.29,0,1.38)], [.17,.134,.10], ivory,8)
+        oval(.34,0,1.39,.173,.129,.145,detail=2)
+        oval(.466,-.01,1.345,.129,.106,.09,detail=2)
+        for side in (-1,1):
+            stroke([(.265,side*.075,1.47),(.25,side*.098,1.54),(.235,side*.115,1.605)], [.048,.032,.004], ivory)
+            oval(.387,side*.115,1.414,.024,.012,.019,ink)
+            oval(.546,side*.066,1.365,.013,.009,.011,pearl)
+        stroke([(.38,0,1.50),(.414,0,1.64),(.456,0,1.76)], [.049,.026,.002], gold,7)
+        stroke([(.29,.015,1.50),(.195,.02,1.43),(.142,.02,1.32),(.08,.022,1.22)], [.05,.081,.068,.017], pearl,7)
+        stroke([(-.31,0,1.09),(-.414,0,1.05),(-.45,0,.91),(-.51,-.01,.85),(-.55,-.02,.87)], [.052,.078,.064,.037,.006], pearl,7)
+
+        # The upright rider faces the square rather than the horse's direction.
+        for side in (-1,1):
+            x = -.11 + side*.083
+            oval(x,-.015,1.22,.054,.088,.028)
+            stroke([(x,.018,1.23),(x+side*.039,.033,1.31),(-.11+side*.063,.025,1.36)], [.033,.054,.042], ivory)
+        oval(-.11,.018,1.365,.118,.09,.138,detail=2)
+        oval(-.11,-.012,1.508,.173,.112,.095,detail=2)
+        for side in (-1,1):
+            x = -.11+side*.098
+            oval(x,-.043,1.576,.048,.046,.053)
+            oval(x,-.084,1.583,.024,.012,.025,ink)
+            stroke([(x,.002,1.40),(x+side*.029,-.036,1.35),(x,-.072,1.32)], [.027,.023,.019], ivory)
+        stroke([(-.19,-.10,1.50),(-.11,-.119,1.485),(-.03,-.10,1.50)], [.003,.006,.003], pearl)
+
+        for i in range(4):
+            a = (i+.5)*math.tau/4
+            path = []
+            for k in range(7):
+                t = k/6
+                r = .31+.40*t
+                path.append((r*math.cos(a),r*math.sin(a),.50-.17*t*t+4*params['jet_lift']*t*(1-t)))
+            stroke(path, [.018]*7, water,4,w)
         return [b.to_object(ctx.collection), w.to_object(ctx.collection, part="water")]
 
 
