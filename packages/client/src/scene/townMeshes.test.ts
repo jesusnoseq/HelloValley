@@ -14,7 +14,7 @@ import { playerDrawItems } from "./playerDraw";
 import { preloadStyle } from "./stylePreload";
 import { baseWallsGeometry, townDrawItems } from "./Town";
 import { OVERVIEW_VIEW_HEIGHT, SPAWN_TARGET } from "./townCamera";
-import { buildCommonLayer, buildStyleLayer, chunkOf, disposeTownLayer, flatQuads, sampleFlats, TOWN_CHUNK_X, TOWN_CHUNK_Z, type TownLayer } from "./townMeshes";
+import { buildCommonLayer, buildStyleLayer, chunkOf, disposeTownLayer, flatMirror, flatQuads, sampleFlats, TOWN_CHUNK_X, TOWN_CHUNK_Z, type TownLayer } from "./townMeshes";
 import { buildValleyLayer, valleyPlants } from "./valleyMeshes";
 import { buildVegetation, disposeVegetation, type VegetationBatch } from "./vegetation";
 
@@ -98,6 +98,26 @@ describe("town scene helpers", () => {
     expect(g.boundingBox!.max.toArray()).toEqual([3, 0, 4]);
   });
 
+  it("mirrors the grass texture on odd columns and rows so neighbouring tiles meet edge to edge", () => {
+    expect(flatMirror("grass", 2, 4)).toEqual([false, false]);
+    expect(flatMirror("grass", 3, 4)).toEqual([true, false]);
+    expect(flatMirror("grass", 2, 5)).toEqual([false, true]);
+    expect(flatMirror("cobble", 3, 5)).toEqual([false, false]);
+    const sample = { kind: "atlas" as const, uv: [[0, 1], [1, 1], [0, 0], [1, 0]] as [number, number][], color: [0.3, 0.5, 0.2] as [number, number, number] };
+    const g = flatQuads([2, 3].map((x) => ({ x, z: 0, y: 0, sample, mirror: flatMirror("grass", x, 0) })));
+    const pos = g.getAttribute("position");
+    const uv = g.getAttribute("uv");
+    // Where the two tiles touch (x = 3), both sample the same texels.
+    const at = (tile: number, k: number) => ({ x: pos.getX(tile * 4 + k), uv: [uv.getX(tile * 4 + k), uv.getY(tile * 4 + k)] });
+    expect(at(0, 1).x).toBe(3);
+    expect(at(1, 0).x).toBe(3);
+    expect(at(0, 1).uv).toEqual(at(1, 0).uv);
+    expect(at(0, 3).uv).toEqual(at(1, 2).uv);
+    // Mirrored both ways, the front-left corner takes the back-right UV.
+    const both = flatQuads([{ x: 3, z: 3, y: 0, sample, mirror: [true, true] }]).getAttribute("uv");
+    expect([both.getX(0), both.getY(0)]).toEqual(sample.uv[3]);
+  });
+
   it("walls the diorama base on all four sides, facing out", () => {
     const g = baseWallsGeometry();
     expect(g.index!.count).toBe(24);
@@ -169,6 +189,28 @@ describe.skipIf(!present)("town meshes (common + style kits)", () => {
     }
     expect(samples.water.kind).toBe("water");
     expect(samples.ground.grass.color[1]).toBeGreaterThan(samples.ground.grass.color[0]);
+  });
+
+  it("paints the meadow's patches over every grass ground piece, on the meadow tile", async () => {
+    const kit = await loader.load("common");
+    const grassTile = kit.manifest.atlas!.tiles.grass!;
+    const common = await buildCommonLayer(kit);
+    const greens = new Set<number>();
+    let onGrassTile = 0;
+    for (const p of common.parts) {
+      if (!p.ground || p.kind !== "atlas") continue;
+      const uv = p.geometry.getAttribute("uv");
+      const col = p.geometry.getAttribute("color");
+      for (let i = 0; i < uv.count; i++) {
+        const [u, v] = [uv.getX(i), uv.getY(i)];
+        if (u >= grassTile[0]! && u <= grassTile[2]! && v >= grassTile[1]! && v <= grassTile[3]!) onGrassTile++;
+        if (col.getY(i) > col.getX(i) && col.getY(i) > col.getZ(i)) greens.add(Math.round(col.getY(i) * 200));
+      }
+    }
+    // Nothing samples the flecked grass tile any more, and the greens vary across the town.
+    expect(onGrassTile).toBe(0);
+    expect(greens.size).toBeGreaterThan(30);
+    disposeTownLayer(common);
   });
 
   it.each(STYLE_IDS)("merges the %s town into a few chunked meshes within the GDD budget", async (styleId) => {
@@ -247,6 +289,8 @@ describe.skipIf(!present)("town meshes (common + style kits)", () => {
     const vegetation = await buildVegetation(kit, (await sampleFlats(kit)).ground.grass);
     const plants = townRenderPlan().modules.filter((m) => m.kit === "common" && !m.dressed && isPlantModule(m.module));
     expect(vegetation.instances.length).toBe(plants.length + townGrassTufts().length);
+    // Grass clusters carry the meadow's tint where they stand; plants keep their own colours.
+    expect(vegetation.instances.filter((i) => i.color).length).toBe(townGrassTufts().length);
     // One geometry per plant variant and grass look, shared by all their instances.
     expect(vegetation.geometries.length).toBeLessThan(25);
     for (const { key, geometry } of vegetation.geometries) {

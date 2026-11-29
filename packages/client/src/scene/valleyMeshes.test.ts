@@ -8,6 +8,7 @@ import { CAMERA_FAR, CAMERA_NEAR, CAMERA_PITCH_DEG, cameraOffset, degToRad, yawF
 import { createKitLoader } from "./kitLoader";
 import type { FlatSamples } from "./townMeshes";
 import { sampleFlats } from "./townMeshes";
+import { meadowTint } from "./meadow";
 import { buildValleyLayer, facetColor, VALLEY_BASE_Y, VALLEY_CHUNKS, VALLEY_COLORS, valleyChunk, valleyGroundGeometry, valleyPlants } from "./valleyMeshes";
 
 const GRASS = [0.3, 0.5, 0.2] as const;
@@ -93,6 +94,31 @@ describe("valley meshes", () => {
     // The water lies on the river's surface, outside the town.
     const w = water.getAttribute("position");
     for (let i = 0; i < w.count; i++) expect(w.getX(i) <= TOWN_BOUNDS[0] + 1e-3 || w.getX(i) >= TOWN_BOUNDS[2] - 1e-3).toBe(true);
+    for (const g of [...chunks, water]) g.dispose();
+  });
+
+  it("carries the meadow's patches across the town's edge, on the meadow tile", () => {
+    const tiles = { grass: [0, 0.25, 0.25, 0.5], plaster: [0.25, 0, 0.5, 0.25] };
+    const { chunks, water } = valleyGroundGeometry({ ...SAMPLES, ground: { ...SAMPLES.ground, grass: { ...SAMPLES.ground.grass, uv: [[0.1, 0.4], [0.2, 0.4], [0.1, 0.3], [0.2, 0.3]] } } }, tiles);
+    let flat = 0;
+    for (const g of chunks) {
+      const pos = g.getAttribute("position");
+      const col = g.getAttribute("color");
+      const uv = g.getAttribute("uv");
+      for (let i = 0; i < pos.count; i++) {
+        // The flat meadow next to the town: the swatch times the meadow at that very point,
+        // exactly what the town's own grass gets there.
+        if (Math.abs(pos.getY(i)) > 1e-6 || Math.abs(g.getAttribute("normal").getY(i) - 1) > 1e-6) continue;
+        const tint = meadowTint(pos.getX(i), pos.getZ(i));
+        if (Math.abs(col.getY(i) - GRASS[1] * tint[1]) > 1e-5) continue;
+        flat++;
+        expect(col.getX(i)).toBeCloseTo(GRASS[0] * tint[0]);
+        expect(col.getZ(i)).toBeCloseTo(GRASS[2] * tint[2]);
+        expect(uv.getX(i)).toBeGreaterThanOrEqual(0.25);
+        expect(uv.getY(i)).toBeLessThanOrEqual(0.25);
+      }
+    }
+    expect(flat).toBeGreaterThan(100);
     for (const g of [...chunks, water]) g.dispose();
   });
 

@@ -19,6 +19,7 @@ import {
 import { type BuildingSign, placementMatrix } from "./buildingMeshes";
 import { BUILDING_OCCLUDER } from "./buildingCutaway";
 import type { KitGeometryPart, KitMaterialKind, LoadedKit } from "./kitLoader";
+import { paintMeadow } from "./meadow";
 import { buildVegetation, disposeVegetation, type VegetationBatch } from "./vegetation";
 
 /**
@@ -223,15 +224,25 @@ export async function sampleFlats(common: LoadedKit): Promise<FlatSamples> {
   return { ground, water: { ...surface, kind: "water" } };
 }
 
+/** A flat tile to draw: its back-left corner, height, look and whether its texture is mirrored. */
+export interface FlatQuad {
+  x: number;
+  z: number;
+  y: number;
+  sample: FlatSample;
+  /** Mirror the atlas tile across x and/or z (see flatMirror). */
+  mirror?: readonly [boolean, boolean];
+}
+
 /** Two-triangle quads, one per flat tile, as plain geometry with the kit attribute layout. */
-export function flatQuads(tiles: readonly { x: number; z: number; y: number; sample: FlatSample }[]): BufferGeometry {
+export function flatQuads(tiles: readonly FlatQuad[]): BufferGeometry {
   const n = tiles.length;
   const position = new Float32Array(n * 12);
   const normal = new Float32Array(n * 12);
   const uv = new Float32Array(n * 8);
   const color = new Float32Array(n * 12);
   const index = new Uint32Array(n * 6);
-  tiles.forEach(({ x, z, y, sample }, t) => {
+  tiles.forEach(({ x, z, y, sample, mirror }, t) => {
     // Front-left, front-right, back-left, back-right (front = +z).
     const xs = [x, x + 1, x, x + 1];
     const zs = [z + 1, z + 1, z, z];
@@ -239,7 +250,8 @@ export function flatQuads(tiles: readonly { x: number; z: number; y: number; sam
       const v = t * 4 + k;
       position.set([xs[k]!, y, zs[k]!], v * 3);
       normal.set([0, 1, 0], v * 3);
-      uv.set(sample.uv[k]!, v * 2);
+      // Mirroring across x swaps left and right (bit 0), across z front and back (bit 1).
+      uv.set(sample.uv[k ^ (mirror?.[0] ? 1 : 0) ^ (mirror?.[1] ? 2 : 0)]!, v * 2);
       color.set(sample.color, v * 3);
     }
     const b = t * 4;
@@ -255,19 +267,30 @@ export function flatQuads(tiles: readonly { x: number; z: number; y: number; sam
   return g;
 }
 
+/**
+ * Whether a flat tile's texture is mirrored across x and z: grass tiles on odd columns and rows
+ * are, so every pair of neighbours shows the same texels along their shared edge and the inset
+ * atlas tile (FLAT_UV_INSET) draws no metre grid on the meadow. Paths, cobbles and sand keep their
+ * kit orientation (their pieces join the edge modules).
+ */
+export function flatMirror(ground: Ground, x: number, z: number): [boolean, boolean] {
+  return ground === "grass" ? [Math.abs(x) % 2 === 1, Math.abs(z) % 2 === 1] : [false, false];
+}
+
 function addFlats(buckets: Buckets, flats: readonly FlatTile[], samples: FlatSamples): void {
-  const groups = new Map<string, { chunk: number; kind: KitMaterialKind; tiles: { x: number; z: number; y: number; sample: FlatSample }[] }>();
-  const push = (chunk: number, sample: FlatSample, tile: { x: number; z: number; y: number }) => {
-    const key = `${chunk}:${sample.kind}`;
+  const groups = new Map<string, { chunk: number; kind: KitMaterialKind; tiles: FlatQuad[] }>();
+  const push = (chunk: number, tile: FlatQuad) => {
+    const key = `${chunk}:${tile.sample.kind}`;
     let g = groups.get(key);
-    if (!g) groups.set(key, (g = { chunk, kind: sample.kind, tiles: [] }));
-    g.tiles.push({ ...tile, sample });
+    if (!g) groups.set(key, (g = { chunk, kind: tile.sample.kind, tiles: [] }));
+    g.tiles.push(tile);
   };
   for (const f of flats) {
     const chunk = chunkOf(f.x + 0.5, f.z + 0.5);
     // Water tiles are only their surface: the river material is opaque, so a bed under it would
     // never be seen (M37).
-    push(chunk, f.ground === "water" ? samples.water : samples.ground[f.ground], f);
+    const sample = f.ground === "water" ? samples.water : samples.ground[f.ground];
+    push(chunk, { x: f.x, z: f.z, y: f.y, sample, mirror: flatMirror(f.ground, f.x, f.z) });
   }
   for (const { chunk, kind, tiles } of groups.values()) buckets.add(chunk, kind, true, flatQuads(tiles));
 }
@@ -285,7 +308,8 @@ const matrixFor = (position: Vec3, rot: number, target = new Matrix4()) => place
 export async function buildCommonLayer(common: LoadedKit): Promise<TownLayer> {
   const plan = townRenderPlan();
   const buckets = new Buckets(common.id);
-  addFlats(buckets, plan.flats, await sampleFlats(common));
+  const samples = await sampleFlats(common);
+  addFlats(buckets, plan.flats, samples);
   const mods = plan.modules.filter((m) => m.kit === "common" && !m.dressed);
   const loaded = await Promise.all(mods.map(async (m) => ({ m, parts: await common.variantParts(m.module, m.variant) })));
   const matrix = new Matrix4();
@@ -297,7 +321,11 @@ export async function buildCommonLayer(common: LoadedKit): Promise<TownLayer> {
     // Ground stays chunked (it is most of the layer's triangles); standing props share one bucket.
     buckets.addParts(kept, matrix, ground ? chunkOf(m.position[0], m.position[2]) : WHOLE_TOWN_CHUNK, ground);
   }
-  return { kitId: common.id, signs: [], vegetation: [], ...buckets.merge("common layer") };
+  const merged = buckets.merge("common layer");
+  // The meadow's patches over every grass-painted ground vertex (flat tiles, edges, banks).
+  // The flat grass tiles are already inset on the grass tile; paintMeadow moves them with the rest.
+  for (const p of merged.parts) if (p.ground && p.kind === "atlas") paintMeadow(p.geometry, samples.ground.grass.color, common.manifest.atlas?.tiles);
+  return { kitId: common.id, signs: [], vegetation: [], ...merged };
 }
 
 /** A grass sample for batches without grass clusters (it is never read). */

@@ -1,8 +1,9 @@
-import { BatchedMesh, BufferAttribute, BufferGeometry, type Material, Matrix4, MeshDepthMaterial, MeshStandardMaterial, Quaternion, type Texture, Vector3, type WebGLProgramParametersWithUniforms } from "three";
+import { BatchedMesh, BufferAttribute, BufferGeometry, Color, LinearSRGBColorSpace, type Material, Matrix4, MeshDepthMaterial, MeshStandardMaterial, Quaternion, type Texture, Vector3, type WebGLProgramParametersWithUniforms } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { GRASS_TUFT_VARIANTS, type GrassTuft, isPlantModule, townGrassTufts, townRenderPlan, type TownModulePlacement } from "@hellovalley/shared";
 import { placementMatrix } from "./buildingMeshes";
 import type { KitGeometryPart, LoadedKit } from "./kitLoader";
+import { meadowTint } from "./meadow";
 import type { FlatSample } from "./townMeshes";
 import { worldUniforms } from "./worldFx";
 
@@ -59,22 +60,36 @@ export function canopyGeometry(parts: readonly KitGeometryPart[], flex: number):
 // ---------------------------------------------------------------------------------------------
 // Grass clusters
 
-const BLOOMS: readonly ([number, number, number] | null)[] = [null, null, [0.98, 0.62, 0.72], [1, 0.86, 0.45]];
+/** The four cluster looks: a full tuft, a short dense one, and two blooming ones (pink, butter yellow). */
+const TUFT_LOOKS: readonly { blades: number; height: number; bloom: [number, number, number] | null }[] = [
+  { blades: 5, height: 0.28, bloom: null },
+  { blades: 5, height: 0.2, bloom: null },
+  { blades: 3, height: 0.24, bloom: [0.98, 0.62, 0.72] },
+  { blades: 3, height: 0.24, bloom: [1, 0.86, 0.45] },
+];
 
 /**
- * A small grass cluster: a handful of single-triangle blades leaning outwards (both windings, so
- * no double-sided material is needed), and on the blooming variants a tiny flower head. Painted
- * with the grass tile's atlas UV and colour so it matches the ground. 8–14 triangles.
+ * Blade colour relative to the grass swatch: a deeper, more saturated green than the ground at the
+ * root (so a cluster reads against the grass it stands on) brightening to a sunlit tip.
+ */
+export const BLADE_ROOT: readonly [number, number, number] = [0.42, 0.62, 0.36];
+export const BLADE_TIP: readonly [number, number, number] = [1.1, 1.22, 0.82];
+
+/**
+ * A small grass cluster: a handful of single-triangle blades of uneven height leaning outwards
+ * (both windings, so no double-sided material is needed), and on the blooming variants a tiny
+ * flower head. Painted with the grass tile's atlas UV and colour so it matches the ground; the
+ * batch tints each instance with the meadow where it stands. 10 triangles each.
  */
 export function grassTuftGeometry(variant: number, grass: Pick<FlatSample, "uv" | "color">): BufferGeometry {
   const v = ((variant % GRASS_TUFT_VARIANTS) + GRASS_TUFT_VARIANTS) % GRASS_TUFT_VARIANTS;
-  const blades = v === 1 ? 5 : 4;
+  const look = TUFT_LOOKS[v]!;
   const position: number[] = [];
   const normal: number[] = [];
   const color: number[] = [];
   const index: number[] = [];
   const uv = grass.uv.reduce<[number, number]>((a, b) => [a[0] + b[0] / grass.uv.length, a[1] + b[1] / grass.uv.length], [0, 0]);
-  const tint = (k: number): [number, number, number] => [grass.color[0] * k, grass.color[1] * k, grass.color[2] * k];
+  const tint = (k: readonly number[], shade = 1): number[] => [grass.color[0] * k[0]! * shade, grass.color[1] * k[1]! * shade, grass.color[2] * k[2]! * shade];
   const tri = (a: number[], b: number[], c: number[], n: number[], ca: number[], cb: number[], cc: number[]) => {
     // Front and back windings with the same soft, mostly-up normal (foliage lighting).
     for (const order of [[a, b, c, ca, cb, cc], [a, c, b, ca, cc, cb]] as const) {
@@ -85,25 +100,30 @@ export function grassTuftGeometry(variant: number, grass: Pick<FlatSample, "uv" 
       index.push(base, base + 1, base + 2);
     }
   };
-  for (let b = 0; b < blades; b++) {
-    const angle = (b / blades) * Math.PI * 2 + v * 0.7;
+  for (let b = 0; b < look.blades; b++) {
+    // Deterministic per-blade jitter of angle, height, lean and shade.
+    const j = (salt: number) => (((b + 1) * 2654435761 + v * 40503 + salt * 97) % 1000) / 1000;
+    const angle = ((b + 0.6 * j(1)) / look.blades) * Math.PI * 2 + v * 0.7;
     const [dx, dz] = [Math.cos(angle), Math.sin(angle)];
-    const h = (v === 1 ? 0.2 : 0.26) * (0.8 + 0.4 * (((b * 7 + v * 3) % 5) / 4));
-    const r = 0.035;
-    const lean = 0.07;
+    const h = look.height * (0.7 + 0.5 * j(2));
+    const r = 0.03 + 0.03 * j(3);
+    const lean = 0.05 + 0.08 * j(4);
+    const half = 0.032;
     // Base edge perpendicular to the lean direction.
-    const a = [dx * r * 0.5 - dz * 0.03, 0, dz * r * 0.5 + dx * 0.03];
-    const c = [dx * r * 0.5 + dz * 0.03, 0, dz * r * 0.5 - dx * 0.03];
+    const a = [dx * r - dz * half, 0, dz * r + dx * half];
+    const c = [dx * r + dz * half, 0, dz * r - dx * half];
     const tip = [dx * (r + lean), h, dz * (r + lean)];
     const n = new Vector3(dx * 0.35, 1, dz * 0.35).normalize().toArray();
-    tri(a, tip, c, n, tint(0.62), tint(1.3), tint(0.62));
+    const shade = 0.9 + 0.2 * j(5);
+    const root = tint(BLADE_ROOT, shade);
+    tri(a, tip, c, n, root, tint(BLADE_TIP, shade), root);
   }
-  const bloom = BLOOMS[v];
-  if (bloom) {
+  if (look.bloom) {
     // Two crossed petals on a short stalk-free head, sitting just above the blades.
-    const y = 0.24;
-    const s = 0.04;
+    const y = look.height * 1.05;
+    const s = 0.045;
     const up = [0, 1, 0];
+    const bloom = look.bloom;
     tri([-s, y, 0], [0, y + s * 1.4, 0], [s, y, 0], up, bloom, bloom, bloom);
     tri([0, y, -s], [0, y + s * 1.4, 0], [0, y, s], up, bloom, bloom, bloom);
   }
@@ -129,6 +149,8 @@ export interface VegetationGeometry {
 export interface VegetationInstance {
   geometry: number;
   matrix: Matrix4;
+  /** Colour multiplier for this instance (linear RGB); white when absent. */
+  color?: [number, number, number];
 }
 
 export interface VegetationBatch {
@@ -182,7 +204,8 @@ export async function buildVegetation(
       id = geometries.push({ key, geometry: grassTuftGeometry(t.variant, grass) }) - 1;
       ids.set(key, id);
     }
-    instances.push({ geometry: id, matrix: tuftMatrix(t) });
+    // The meadow's tint where the cluster stands, so it matches the patch around it.
+    instances.push({ geometry: id, matrix: tuftMatrix(t), color: meadowTint(t.x, t.z) });
   }
   let triangles = 0;
   for (const i of instances) triangles += tris(geometries[i.geometry]!.geometry);
@@ -256,7 +279,12 @@ export function createVegetationMesh(batch: VegetationBatch, material: Material)
   const mesh = new BatchedMesh(Math.max(1, batch.instances.length), Math.max(1, batch.vertexCount), Math.max(1, batch.indexCount), material);
   mesh.name = "vegetation";
   const ids = batch.geometries.map((g) => mesh.addGeometry(g.geometry));
-  for (const i of batch.instances) mesh.setMatrixAt(mesh.addInstance(ids[i.geometry]!), i.matrix);
+  const color = new Color();
+  for (const i of batch.instances) {
+    const id = mesh.addInstance(ids[i.geometry]!);
+    mesh.setMatrixAt(id, i.matrix);
+    if (i.color) mesh.setColorAt(id, color.setRGB(i.color[0], i.color[1], i.color[2], LinearSRGBColorSpace));
+  }
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.customDepthMaterial = createSwayDepthMaterial();

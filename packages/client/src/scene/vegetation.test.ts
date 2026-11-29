@@ -52,8 +52,8 @@ describe("grass clusters", () => {
     for (let v = 0; v < GRASS_TUFT_VARIANTS; v++) {
       const g = grassTuftGeometry(v, grass);
       const triangles = g.index!.count / 3;
-      expect(triangles).toBeGreaterThanOrEqual(8);
-      expect(triangles).toBeLessThanOrEqual(14);
+      // Ten triangles each, so the town's ~600 clusters stay within the triangle budget.
+      expect(triangles).toBe(10);
       expect(triangles % 2).toBe(0);
       for (const [name, size] of Object.entries(KIT_GEOMETRY_ATTRIBUTES)) expect(g.getAttribute(name).itemSize).toBe(size);
       expect(g.getAttribute("sway").count).toBe(g.getAttribute("position").count);
@@ -67,8 +67,20 @@ describe("grass clusters", () => {
       // Painted with the grass tile.
       expect(g.getAttribute("uv").getX(0)).toBeCloseTo(0.2);
     }
-    // The blooming looks carry a flower head.
-    expect(grassTuftGeometry(2, grass).index!.count).toBeGreaterThan(grassTuftGeometry(0, grass).index!.count);
+    // The blooming looks carry a flower head above their blades.
+    for (const v of [2, 3]) {
+      const g = grassTuftGeometry(v, grass);
+      const col = g.getAttribute("color");
+      expect(Array.from({ length: col.count }, (_, i) => col.getX(i)).some((r) => r > 0.9)).toBe(true);
+    }
+    // Blades darken to the root, brighten to the tip.
+    const g = grassTuftGeometry(0, grass);
+    const pos = g.getAttribute("position");
+    const col = g.getAttribute("color");
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getY(i) === 0) expect(col.getY(i)).toBeLessThan(grass.color[1]);
+      else expect(col.getY(i)).toBeGreaterThan(grass.color[1]);
+    }
   });
 
   it("places a cluster with its yaw and scale", () => {

@@ -3,6 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { cellHash, TOWN_BOUNDS, type TownModulePlacement, VALLEY_WATER_Y, valleyDiagonal, valleyGrid, valleyTrees } from "@hellovalley/shared";
 import { placementMatrix } from "./buildingMeshes";
 import type { LoadedKit } from "./kitLoader";
+import { meadowTint, meadowUvMap } from "./meadow";
 import { FLAT_UV_INSET, type FlatSample, type FlatSamples, type TownLayer, type TownMeshPart, WHOLE_TOWN_CHUNK } from "./townMeshes";
 
 /**
@@ -60,6 +61,12 @@ export function facetColor(grass: readonly number[], y: number, ny: number, hash
   return [c[0] * k, c[1] * k, c[2] * k];
 }
 
+/** The grass swatch tinted by the meadow at a point (meadow.ts). */
+function meadowGrass(grass: readonly number[], p: readonly number[]): [number, number, number] {
+  const t = meadowTint(p[0]!, p[2]!);
+  return [grass[0]! * t[0], grass[1]! * t[1], grass[2]! * t[2]];
+}
+
 /** An atlas tile's corner UVs (front-left, front-right, back-left, back-right), inset like the flat tiles. */
 function tileUvs(rect: readonly number[] | undefined, fallback: [number, number][]): [number, number][] {
   if (!rect) return fallback;
@@ -76,11 +83,16 @@ function tileUvs(rect: readonly number[] | undefined, fallback: [number, number]
   ];
 }
 
-/** Where a cell's two edges fall across the tile (0–1): their place in their metre, or the whole tile. */
+/**
+ * Where a cell's two edges fall across the tile (0–1): their place in their metre, or the whole
+ * tile. Odd metres are mirrored, like the town's flat grass (townMeshes `flatMirror`), so the
+ * tiles meet without seams.
+ */
 function cellSpan(a: number, b: number): [number, number] {
   if (b - a > 1 + 1e-6) return [0, 1];
   const metre = Math.floor((a + b) / 2);
-  return [Math.max(0, a - metre), Math.min(1, b - metre)];
+  const span: [number, number] = [Math.max(0, a - metre), Math.min(1, b - metre)];
+  return Math.abs(metre) % 2 === 1 ? [1 - span[0], 1 - span[1]] : span;
 }
 
 /** The UV at (fx, fz) across a tile given by its corner UVs (front-left, front-right, back-left, back-right; fz = 1 at the front). */
@@ -104,8 +116,12 @@ class Mesh {
   readonly uv: number[] = [];
   readonly color: number[] = [];
 
-  /** One triangle with a flat normal, wound so it faces along `facing` (default: up). */
-  tri(a: number[], b: number[], c: number[], uvs: [number, number][], color: readonly number[], facing: readonly number[] = [0, 1, 0]): void {
+  /**
+   * One triangle with a flat normal, wound so it faces along `facing` (default: up), in one colour
+   * or one per corner (a, b, c).
+   */
+  tri(a: number[], b: number[], c: number[], uvs: [number, number][], color: readonly number[] | readonly (readonly number[])[], facing: readonly number[] = [0, 1, 0]): void {
+    const colors = (typeof color[0] === "number" ? [color, color, color] : color) as readonly (readonly number[])[];
     const ux = b[0]! - a[0]!, uy = b[1]! - a[1]!, uz = b[2]! - a[2]!;
     const vx = c[0]! - a[0]!, vy = c[1]! - a[1]!, vz = c[2]! - a[2]!;
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
@@ -122,7 +138,7 @@ class Mesh {
       this.position.push(pts[k]![0]!, pts[k]![1]!, pts[k]![2]!);
       this.normal.push(nx / len, ny / len, nz / len);
       this.uv.push(...uvs[k]!);
-      this.color.push(color[0]!, color[1]!, color[2]!);
+      this.color.push(colors[k]![0]!, colors[k]![1]!, colors[k]![2]!);
     }
   }
 
@@ -158,6 +174,9 @@ export function valleyGroundGeometry(samples: Pick<FlatSamples, "ground" | "wate
 } {
   const { xs, zs, heights, cells } = valleyGrid();
   const grass: FlatSample = samples.ground.grass;
+  // The meadow's texture, as on the town's grass (meadow.ts `MEADOW_TILE`).
+  const toMeadow = meadowUvMap(tiles);
+  const grassUv = toMeadow ? grass.uv.map(([u, v]) => toMeadow(u, v)) : grass.uv;
   const rockUv = tileUvs(tiles.plaster, grass.uv);
   const plainUv = tileUvs(tiles.plain, grass.uv);
   const chunks = Array.from({ length: VALLEY_CHUNKS }, () => new Mesh());
@@ -184,16 +203,20 @@ export function valleyGroundGeometry(samples: Pick<FlatSamples, "ground" | "wate
     const facets = tris.map(([a, b, c, k]) => {
       const y = (a[1]! + b[1]! + c[1]!) / 3;
       const ny = normalY(a, b, c);
-      return { a, b, c, k, color: facetColor(grass.color, y, ny, cellHash((a[0]! + b[0]! + c[0]!) / 3, (a[2]! + b[2]! + c[2]!) / 3, 61)), rocky: y > 12 || ny < 0.75 };
+      const hash = cellHash((a[0]! + b[0]! + c[0]!) / 3, (a[2]! + b[2]! + c[2]!) / 3, 61);
+      // The facet's colour at each corner from the meadow there, so its patches run on from the
+      // town's grass (the hills fade them out as they leave the grass behind).
+      const colors = [a, b, c].map((v) => facetColor(meadowGrass(grass.color, v), y, ny, hash));
+      return { a, b, c, k, colors, rocky: y > 12 || ny < 0.75 };
     });
     // One atlas tile per cell (UVs cannot blend between tiles): grass, or the mottled plaster on rock.
-    const tile = facets.every((f) => f.rocky) ? rockUv : grass.uv;
+    const tile = facets.every((f) => f.rocky) ? rockUv : grassUv;
     // Cells up to 1 m wide take their share of their metre's tile, as the town's 1 m tiles do;
     // wider ones stretch it.
     const fx = cellSpan(x0, x1);
     const fz = cellSpan(z0, z1);
     const corners = [tileAt(tile, fx[0], fz[1]), tileAt(tile, fx[1], fz[1]), tileAt(tile, fx[0], fz[0]), tileAt(tile, fx[1], fz[0])];
-    for (const f of facets) mesh.tri(f.a, f.b, f.c, f.k.map((k) => corners[k]!), f.color);
+    for (const f of facets) mesh.tri(f.a, f.b, f.c, f.k.map((k) => corners[k]!), f.colors);
     // The river runs out through the gorge: a water surface wherever the cell dips under it.
     if (Math.min(bl[1]!, br[1]!, fl[1]!, fr[1]!) < VALLEY_WATER_Y - 1e-3) {
       const y = VALLEY_WATER_Y;

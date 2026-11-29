@@ -1,5 +1,6 @@
 import { townBlockers } from "./navgrid";
-import { cellHash } from "./render";
+import { cellHash } from "./hash";
+import { valueNoise } from "./valley";
 import { groundIndex, type GroundMap } from "./terrain";
 import { type Area, townGround } from "./town";
 
@@ -27,19 +28,45 @@ export interface GrassTuft {
   variant: number;
 }
 
-/** Share of the open grass cells that grow a cluster. */
-export const GRASS_TUFT_SHARE = 0.12;
+/**
+ * Share of the open grass cells that grow a cluster, on average: the lush patches grow up to two
+ * per cell and the dry ones a few (meadowLushness).
+ */
+export const GRASS_TUFT_SHARE = 0.11;
 /** Clearance from anything that blocks walking (buildings, props, tree trunks), in metres. */
 export const GRASS_TUFT_CLEARANCE = 0.35;
+/** Most clusters one cell grows. */
+export const GRASS_TUFTS_PER_CELL = 2;
 
 function inArea(a: Area, x: number, z: number, margin: number): boolean {
   return x >= a[0] - margin && x <= a[2] + margin && z >= a[1] - margin && z <= a[3] + margin;
 }
 
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
 /**
- * Grass clusters on open grass: a cell grows one when it and its eight neighbours are grass (so
- * clusters keep off paths, cobbles and banks) and a deterministic hash picks it, at a jittered
- * point clear of every blocker.
+ * How lush the meadow is at (x, z), in [0, 1]: patches about 8 m across with 3 m detail, the same
+ * everywhere in the world (town and valley). The client paints the grass deeper green where it is
+ * high and a sunlit straw green where it is low, and the grass clusters gather on the lush patches.
+ */
+export function meadowLushness(x: number, z: number): number {
+  const n = 0.7 * valueNoise(x / 8, z / 8, 71) + 0.3 * valueNoise(x / 3, z / 3, 72);
+  // Value noise bunches up around 0.5: spread it out so both ends of the range show.
+  return smoothstep(0.25, 0.75, n);
+}
+
+/** Expected clusters in a cell with this lushness at this share (the mean over the town is about `share`). */
+export function tuftChance(lushness: number, share: number): number {
+  return share * (0.25 + 2.4 * lushness * lushness);
+}
+
+/**
+ * Grass clusters on open grass: a cell grows them when it and its eight neighbours are grass (so
+ * clusters keep off paths, cobbles and banks), as many as a deterministic hash and the meadow's
+ * lushness give, each at a jittered point clear of every blocker.
  */
 export function grassTufts(map: GroundMap, blockers: readonly Area[], share = GRASS_TUFT_SHARE): GrassTuft[] {
   const grass = groundIndex("grass");
@@ -47,21 +74,25 @@ export function grassTufts(map: GroundMap, blockers: readonly Area[], share = GR
   const out: GrassTuft[] = [];
   for (let z = 1; z < map.d - 1; z++) {
     for (let x = 1; x < map.w - 1; x++) {
-      if (cellHash(x, z, 31) >= share) continue;
+      const count = Math.min(GRASS_TUFTS_PER_CELL, Math.floor(tuftChance(meadowLushness(x + 0.5, z + 0.5), share) + cellHash(x, z, 31)));
+      if (count === 0) continue;
       let open = true;
       for (let dz = -1; dz <= 1 && open; dz++) for (let dx = -1; dx <= 1 && open; dx++) open = at(x + dx, z + dz) === grass;
       if (!open) continue;
-      const px = x + 0.2 + 0.6 * cellHash(x, z, 32);
-      const pz = z + 0.2 + 0.6 * cellHash(x, z, 33);
-      if (blockers.some((a) => inArea(a, px, pz, GRASS_TUFT_CLEARANCE))) continue;
-      const v = cellHash(x, z, 34);
-      out.push({
-        x: px,
-        z: pz,
-        yaw: cellHash(x, z, 35) * Math.PI * 2,
-        scale: 0.8 + 0.4 * cellHash(x, z, 36),
-        variant: v < 0.4 ? 0 : v < 0.8 ? 1 : v < 0.9 ? 2 : 3,
-      });
+      for (let k = 0; k < count; k++) {
+        const salt = 32 + k * 10;
+        const px = x + 0.15 + 0.7 * cellHash(x, z, salt);
+        const pz = z + 0.15 + 0.7 * cellHash(x, z, salt + 1);
+        if (blockers.some((a) => inArea(a, px, pz, GRASS_TUFT_CLEARANCE))) continue;
+        const v = cellHash(x, z, salt + 2);
+        out.push({
+          x: px,
+          z: pz,
+          yaw: cellHash(x, z, salt + 3) * Math.PI * 2,
+          scale: 0.8 + 0.4 * cellHash(x, z, salt + 4),
+          variant: v < 0.4 ? 0 : v < 0.8 ? 1 : v < 0.9 ? 2 : 3,
+        });
+      }
     }
   }
   return out;
