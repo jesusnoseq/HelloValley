@@ -14,6 +14,11 @@ import { SignIcons } from "./SignIcons";
  */
 
 export const SIGN_BOARD = { w: 0.42, h: 0.38, depth: 0.05, centreY: 1.05 } as const;
+/**
+ * The post is deeper than the board, so it stops at the board's bottom edge: running it through
+ * the board would poke out of both faces and cover the icons.
+ */
+export const SIGN_POST = { width: 0.08, top: SIGN_BOARD.centreY - SIGN_BOARD.h / 2 } as const;
 
 function painted(g: BufferGeometry, hex: string): BufferGeometry {
   const c = new Color(hex);
@@ -25,7 +30,7 @@ function painted(g: BufferGeometry, hex: string): BufferGeometry {
 }
 
 function postGeometry(): BufferGeometry {
-  const post = painted(new BoxGeometry(0.08, SIGN_BOARD.centreY + 0.1, 0.08).translate(0, (SIGN_BOARD.centreY + 0.1) / 2, 0), "#8a6446");
+  const post = painted(new BoxGeometry(SIGN_POST.width, SIGN_POST.top, SIGN_POST.width).translate(0, SIGN_POST.top / 2, 0), "#8a6446");
   const board = painted(new BoxGeometry(SIGN_BOARD.w, SIGN_BOARD.h, SIGN_BOARD.depth).translate(0, SIGN_BOARD.centreY, 0), "#f6ecd2");
   return mergeGeometries([post, board], false)!;
 }

@@ -5,8 +5,8 @@ import { Box3, Frustum, Matrix4, OrthographicCamera, Texture } from "three";
 import { describe, expect, it } from "vitest";
 import { difficultySigns, isPlantModule, SPAWN_POINT, STYLE_IDS, TERRAIN_TOP, TERRAIN_Y, TOWN_BOUNDS, TOWN_CENTER, TOWN_D, TOWN_W, townGrassTufts, townPlaces, townRenderPlan } from "@hellovalley/shared";
 import { CAMERA_FAR, CAMERA_NEAR, CAMERA_PITCH_DEG, cameraOffset, degToRad, yawForStep, ZOOM_LEVELS } from "./cameraMath";
-import { SIGN_BOARD, signpostIcons } from "./Signposts";
-import { iconCell, signIconsGeometry } from "./SignIcons";
+import { SIGN_BOARD, SIGN_POST, signpostIcons } from "./Signposts";
+import { iconCell, SIGN_ICON_SIZE, signIconsGeometry } from "./SignIcons";
 import { DRAW_CALL_BUDGET, estimateDrawCalls, TOWN_DRAW_CALLS_WITH_HEADROOM, TOWN_TRIANGLES_WITH_HEADROOM } from "./drawCalls";
 import { crowdDrawItems, planCrowd } from "./crowdPlan";
 import { createKitLoader } from "./kitLoader";
@@ -125,6 +125,13 @@ describe("town scene helpers", () => {
         expect(Math.hypot(p.position[0] - s.position[0], p.position[2] - s.position[1])).toBeLessThan(SIGN_BOARD.w / 2);
       }
     });
+  });
+
+  it("keeps the signpost's post below the icon so it never covers it", () => {
+    // The post is deeper than the board; if it reached the icon it would poke through both faces.
+    expect(SIGN_POST.width).toBeGreaterThan(SIGN_BOARD.depth);
+    expect(SIGN_POST.top).toBeLessThanOrEqual(SIGN_BOARD.centreY - SIGN_ICON_SIZE / 2);
+    expect(SIGN_POST.top).toBeCloseTo(SIGN_BOARD.centreY - SIGN_BOARD.h / 2);
   });
 
   it("merges sign icons into one quad each with UVs inside the icon's atlas cell", () => {
