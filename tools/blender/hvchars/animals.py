@@ -1,4 +1,4 @@
-"""The 16 animal heads (GDD §3.2) with their tails and optional parts.
+"""The animal heads (GDD §3.2) with their tails and optional parts.
 
 Every head is authored relative to the ``head`` socket (the neck top) in Blender axes (Z up,
 facing -Y): a skull of about 0.5 m (so the body reads ~2.4 heads tall), dot eyes with a
@@ -345,6 +345,137 @@ def deer() -> AnimalBuild:
     return h.build()
 
 
+def celestial_unicorn() -> AnimalBuild:
+    h = Head("celestial_unicorn", Skull(r=(0.218, 0.212, 0.223)), eye_x=0.115, eye_z=0.282)
+    dusk, lilac, gold = "#8875b4", "#c3a6df", "#ecc679"
+    # Broad at the cheeks, then a short sloping bridge and a softly rounded tip.
+    h.s.sweep([((0, -.10, .209), .128, .113), ((0, -.162, .196), .117, .095),
+               ((0, -.212, .182), .099, .079), ((0, -.251, .17), .081, .061),
+               ((0, -.277, .165), .071, .050), ((0, -.294, .165), .053, .038),
+               ((0, -.302, .165), .031, .023), ((0, -.305, .165), .011, .009)],
+              "fur", sides=16)
+    for sign in (-1, 1):
+        h.s.ellipsoid((sign * .043, -.296, .178), (.010, .004, .006), "markings", "#96848f",
+                      rot=(12, -sign * 20, sign * 24))
+    smile = [(-.029, -.297, .144), (0, -.301, .14), (.029, -.297, .144)]
+    h.s.chain(smile, .0025, "markings", "#b29da4", detail=2)
+    _ears_cone(h.s, (0.13, 0.025, 0.397), (0.172, 0.041, 0.555), 0.063, inner="#dbaec9")
+
+    # A single crest sweeps from the brow, between the ears and down the nape.
+    # The second lock parts at the poll and curls around the horn onto the forehead.
+    h.s.sweep([((-.04, -.16, .38), .008, .01), ((-.039, -.13, .42), .055, .035),
+               ((-.015, -.067, .464), .08, .043), ((.008, .015, .476), .087, .052),
+               ((.035, .10, .456), .095, .056), ((.059, .163, .409), .10, .057),
+               ((.073, .202, .335), .102, .055), ((.075, .225, .258), .096, .056),
+               ((.057, .242, .181), .077, .048), ((.025, .253, .118), .052, .035),
+               ((-.016, .256, .079), .026, .018), ((-.049, .249, .068), .004, .004)], "markings", dusk)
+    h.s.sweep([((-.042, .028, .463), .026, .018), ((-.016, -.022, .48), .062, .04),
+               ((.035, -.081, .465), .065, .039), ((.077, -.125, .431), .06, .034),
+               ((.098, -.154, .395), .049, .027), ((.091, -.177, .363), .032, .018),
+               ((.063, -.183, .343), .014, .009), ((.043, -.184, .341), .003, .003)], "markings", lilac)
+    h.s.sweep([((.052, .023, .512), .02, .013), ((.084, .114, .497), .035, .02),
+               ((.106, .194, .44), .038, .024), ((.122, .246, .35), .034, .025),
+               ((.128, .269, .276), .027, .02), ((.119, .276, .213), .018, .014),
+               ((.093, .28, .162), .003, .004)], "markings", lilac)
+
+    # Three narrowing facets and slanted bands keep the horn legible at town scale.
+    h.s.cone((0, -0.09, 0.418), (0, -0.145, 0.656), 0.055, "markings", gold, sides=10)
+    for z, y, radius in ((0.466, -0.101, 0.044), (0.529, -0.116, 0.029), (0.584, -0.128, 0.017)):
+        h.s.torus((0, y, z), radius, 0.004, "markings", "#fff0bb", rot=(13, -15, 0), detail=1)
+
+    # One four-point star and two satellites, asymmetrical like a tiny constellation.
+    star = h.on_face(0.158, 0.227, out=0.006)
+    for width, height in ((0.021, 0.006), (0.006, 0.024)):
+        h.s.ellipsoid(star, (width, 0.009, height), "markings", gold, rot=(0, -12, 40), detail=1)
+    for x, z in ((0.182, 0.251), (0.186, 0.216)):
+        h.s.ellipsoid(h.on_face(x, z, out=0.003), 0.008, "markings", gold, detail=1)
+
+    h.tail.sweep([((0, 0, .005), .034, .033), ((.006, .06, .046), .043, .042),
+                  ((.02, .123, .058), .058, .057), ((.046, .174, .024), .068, .061),
+                  ((.071, .21, -.043), .071, .052), ((.082, .246, -.113), .056, .04),
+                  ((.069, .283, -.16), .034, .023), ((.036, .313, -.175), .013, .01),
+                  ((.018, .322, -.17), .003, .003)], "markings", dusk)
+    h.tail.sweep([((.023, .027, .038), .012, .01), ((.037, .076, .081), .02, .018),
+                  ((.056, .134, .084), .024, .018), ((.09, .179, .043), .027, .023),
+                  ((.127, .213, -.029), .024, .019), ((.132, .251, -.095), .017, .012),
+                  ((.11, .277, -.138), .004, .004)], "markings", lilac)
+    return h.build()
+
+
+SUCKER = "#f7ddd2"
+
+
+def _tentacle(s: ShapeSet, origin: Vec3, az: float, lead: Sequence[Tuple[float, float]], curl: Tuple[float, float, float],
+              angles: Sequence[float], width: float, depth: float, suckers: Sequence[Tuple[int, float]], sides: int = 10,
+              sucker: Tuple[str, str] = ("eyes", SUCKER)) -> None:
+    """A tapered tentacle in the vertical plane that heads ``az`` degrees from the front (-Y)
+    towards +X. ``lead`` and the ``curl`` circle (centre reach, centre height, radius) traced
+    through ``angles`` are (reach, height) pairs from ``origin``; ``suckers`` are (ring index,
+    size), set on the inside of the curl, in the ``sucker`` (slot, colour)."""
+    a = math.radians(az)
+    dx, dy = math.sin(a), -math.cos(a)
+    cr, cz, radius = curl
+    path = list(lead) + [(cr + radius * math.cos(math.radians(t)), cz + radius * math.sin(math.radians(t))) for t in angles]
+    n = len(path) - 1
+    sizes = [(width - (width - 0.008) * k / n, depth - (depth - 0.007) * k / n) for k in range(n)] + [(0.003, 0.003)]
+
+    def at(reach: float, z: float) -> Vec3:
+        return (origin[0] + dx * reach, origin[1] + dy * reach, origin[2] + z)
+
+    s.sweep([(at(*p), w, d) for p, (w, d) in zip(path, sizes)], "fur", sides=sides, axis=(math.cos(a), math.sin(a), 0.0))
+    for k, size in suckers:
+        (r, z), inset = path[k], sizes[k][1] - size * 0.35
+        length = math.hypot(cr - r, cz - z)
+        s.ellipsoid(at(r + (cr - r) / length * inset, z + (cz - z) / length * inset), size, *sucker, detail=1)
+
+
+def octopus() -> AnimalBuild:
+    # A tall egg of a mantle with the face on its lower half and big, low-set eyes.
+    sk = Skull(c=(0.0, 0.02, 0.275), r=(0.245, 0.228, 0.265))
+    h = Head("octopus", sk, eye_x=0.098, eye_z=0.205, eye_scale=1.3)
+
+    # Freckles: a darker shade of the tint, pressed almost flush into the dome.
+    for az, el, r in ((15.0, 58.0, 0.03), (-35.0, 44.0, 0.022), (48.0, 36.0, 0.019), (-62.0, 66.0, 0.024),
+                      (100.0, 50.0, 0.026), (-110.0, 30.0, 0.021), (160.0, 48.0, 0.028), (-165.0, 62.0, 0.022)):
+        a, e = math.radians(az), math.radians(el)
+        d = (math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e))
+        centre = tuple(sk.c[i] + d[i] * sk.r[i] * 0.99 for i in range(3))
+        h.s.ellipsoid(centre, (r, r, r * 0.3), "fur", "~0.8", rot=(90.0 - el, 0.0, az), detail=1)
+
+    # A small smile between rosy cheeks. With five tentacle parts the octopus
+    # is at the character mesh cap (CHARACTER_MESHES_MAX in the client: one mesh per part and
+    # slot), so the head's fixed colours share the glossy eyes slot instead of adding
+    # markings, and the limb tentacles are fur only, with darker sucker cups.
+    smile = [h.on_face(x, 0.12 + 0.016 * (x / 0.04) ** 2, out=-0.002) for x in (-0.04, -0.02, 0.0, 0.02, 0.04)]
+    h.s.chain(smile, 0.0068, "eyes", "#4a3b34", detail=1)
+    h.s.mirrored(lambda s: h.s.ellipsoid(h.on_face(s * 0.16, 0.14, out=-0.004), (0.034, 0.012, 0.022), "eyes", "#f2a7a7"))
+
+    # Eight arms: four curl out from under the mantle like a beard, and the hands and feet
+    # carry the other four (on the body's hand and foot sockets, so they follow the clips).
+    for az in (40.0, 118.0, -40.0, -118.0):
+        _tentacle(h.s, (0.0, sk.c[1], 0.0), az, [(0.07, 0.13), (0.14, 0.065), (0.215, 0.034)], (0.27, 0.088, 0.052),
+                  (-90.0, -60.0, -30.0, 0.0, 30.0, 60.0, 90.0, 125.0), 0.062, 0.052, ((5, 0.012), (7, 0.01), (9, 0.008)))
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        # Each forearm runs on past the hand and curls outwards.
+        _tentacle(h.part(f"tentacle_hand_{side}", f"hand_{side}"), (0.0, 0.0, 0.0), sign * 90.0,
+                  [(-0.004, 0.03), (-0.002, -0.025)], (0.044, -0.083, 0.04),
+                  (180.0, 220.0, 260.0, 300.0, 340.0, 20.0, 60.0), 0.05, 0.047, ((4, 0.01), (6, 0.008)), sides=8, sucker=("fur", "~0.78"))
+        # Each foot lies flat and spirals forwards and outwards along the ground (rings:
+        # outward, forward, half-height so it rests on the ground, half-width).
+        foot = h.part(f"tentacle_foot_{side}", f"foot_{side}")
+        spiral = ((0.0, 0.01, .034, .062), (0.005, -0.04, .03, .06), (0.016, -0.088, .026, .052),
+                  (0.036, -0.128, .022, .044), (0.066, -0.15, .019, .036), (0.096, -0.146, .016, .028),
+                  (0.113, -0.122, .013, .021), (0.104, -0.099, .011, .015), (0.084, -0.094, .008, .01),
+                  (0.072, -0.104, .004, .004))
+        foot.sweep([((sign * x, y, hz), hz, w) for x, y, hz, w in spiral], "fur", sides=8, axis=(0.0, 0.0, 1.0))
+        for k, size in ((5, 0.009), (6, 0.008), (7, 0.007)):
+            x, y, z, w = spiral[k]
+            ux, uy = 0.078 - x, -0.12 - y
+            length = math.hypot(ux, uy)
+            foot.ellipsoid((sign * (x + ux / length * (w - size * 0.3)), y + uy / length * (w - size * 0.3), z + 0.004), size, "fur", "~0.78", detail=1)
+    return h.build()
+
+
 ANIMALS: Dict[str, Callable[[], AnimalBuild]] = {
     "fox": fox,
     "rabbit": rabbit,
@@ -362,6 +493,8 @@ ANIMALS: Dict[str, Callable[[], AnimalBuild]] = {
     "frog": frog,
     "sheep": sheep,
     "deer": deer,
+    "celestial_unicorn": celestial_unicorn,
+    "octopus": octopus,
 }
 ANIMAL_IDS: Tuple[str, ...] = tuple(ANIMALS)
 

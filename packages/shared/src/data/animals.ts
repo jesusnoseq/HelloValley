@@ -201,6 +201,29 @@ export const ANIMALS = [
       { id: "sika", hex: "#a8764a" },
     ],
   },
+  {
+    id: "celestial_unicorn",
+    englishName: "Celestial unicorn",
+    personality: "Dreamy, curious",
+    features: "Gold horn, twilight mane and constellation freckles",
+    furTints: [
+      { id: "pearl", hex: "#f3e8db" },
+      { id: "opal", hex: "#dacede" },
+      { id: "moonstone", hex: "#a8b3c6" },
+    ],
+  },
+  {
+    id: "octopus",
+    englishName: "Octopus",
+    personality: "Playful, inventive",
+    features: "Freckled mantle, four-tentacle beard, tentacle hands and feet",
+    furTints: [
+      { id: "coral", hex: "#e9846c" },
+      { id: "rose", hex: "#dc8fa0" },
+      { id: "lilac", hex: "#a98cc4" },
+      { id: "sand", hex: "#c9a27a" },
+    ],
+  },
 ] as const satisfies readonly AnimalDef[];
 
 export type AnimalId = (typeof ANIMALS)[number]["id"];

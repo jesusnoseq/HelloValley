@@ -212,7 +212,7 @@ export function CharacterGallery() {
           <input type="checkbox" checked={optional} onChange={(e) => setOptional(e.target.checked)} /> Optional parts
         </label>
         <span aria-live="polite">{status}</span>
-        <span style={{ opacity: 0.7 }}>Left: the 16 animals (tinted by the controls). Right: the 9 NPCs in their outfits.</span>
+        <span style={{ opacity: 0.7 }}>Left: the {ANIMALS.length} animals (tinted by the controls). Right: the {NPCS.length} NPCs in their outfits.</span>
       </div>
       <div ref={mount} style={{ flex: 1, minHeight: 0 }} />
     </div>

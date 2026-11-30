@@ -124,6 +124,8 @@ class AnimalTest(unittest.TestCase):
         self.assertFalse({p.name: p.default for p in animal_parts("rabbit").parts}["ears_floppy"])
         self.assertTrue({p.name: p.default for p in animal_parts("rabbit").parts}["ears_upright"])
         self.assertEqual({p.socket for p in animal_parts("penguin").parts if p.name.startswith("flipper")}, {"hand_l", "hand_r"})
+        tentacles = {p.name: (p.socket, p.default) for p in animal_parts("octopus").parts if p.name.startswith("tentacle_")}
+        self.assertEqual(tentacles, {f"tentacle_{limb}_{side}": (f"{limb}_{side}", True) for limb in ("hand", "foot") for side in ("l", "r")})
         for animal, part in (("cat", "tabby"), ("capybara", "orange"), ("deer", "antlers")):
             self.assertIn(part, {p.name for p in animal_parts(animal).parts}, animal)
 

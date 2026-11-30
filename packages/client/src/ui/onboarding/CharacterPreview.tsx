@@ -21,7 +21,7 @@ export interface PreviewLook {
   trousersHex: string;
 }
 
-/** Body plus all 16 animals (each 8–25 kB), so the carousel swaps heads instantly (shared with the player avatar). */
+/** Body plus all animals, so the carousel swaps heads instantly (shared with the player avatar). */
 function previewAssets(): Promise<CharacterAssets> {
   return characterAssetsWith(ANIMAL_IDS);
 }

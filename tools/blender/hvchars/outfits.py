@@ -1,6 +1,6 @@
 """NPC looks and outfits (build plan M07, art.md §5.2 outfits).
 
-Each NPC is one of the 16 animals with a fur tint, shirt and trouser swatches (the source of
+Each NPC is one of the animals with a fur tint, shirt and trouser swatches (the source of
 truth is ``look`` in packages/shared/src/data/npcs.ts; ``NPC_LOOKS`` mirrors it for the
 contact sheet and a test keeps the two equal) and a unique outfit: rigid pieces in the
 fixed-colour ``outfit`` slot, each authored relative to the body or head socket it attaches
@@ -72,6 +72,8 @@ FUR_HEX: Dict[str, Tuple[str, ...]] = {
     "frog": ("#7fa75a", "#6b8b4a", "#a6c46a", "#8a8f4e"),
     "sheep": ("#f2efe8", "#e6dac4", "#a9a6a2", "#3d3936"),
     "deer": ("#b98556", "#93603b", "#a8764a"),
+    "celestial_unicorn": ("#f3e8db", "#dacede", "#a8b3c6"),
+    "octopus": ("#e9846c", "#dc8fa0", "#a98cc4", "#c9a27a"),
 }
 FUR_TINT_IDS: Dict[str, Tuple[str, ...]] = {
     "raccoon": ("grey", "brownish", "pale"),

@@ -368,7 +368,7 @@ npm run assets:contact-sheet -- --characters    # docs/art/characters-contact-sh
 | File | Contents |
 |---|---|
 | `body.glb` | The skinned chibi body (~2.4 heads, 1.18 m to the skull top), the shared 17-bone armature, one empty per body socket and the 14 clips: idle, walk, run, sit, talk, wave, fish_cast, fish_reel, eat, cheer, laugh, heart, think, clap (24 fps; fish_cast and heart are one-shots). |
-| `animal.<id>.glb` × 16 | Root `animal_<id>`; children `head` (holds the head sockets), `tail` and optional parts (rabbit `ears_floppy`, cat `tabby`, capybara `orange`, penguin `flipper_l/_r`, deer `antlers`). |
+| `animal.<id>.glb` × 16 | Root `animal_<id>`; children `head` (holds the head sockets), `tail` and optional parts (rabbit `ears_floppy`, cat `tabby`, capybara `orange`, penguin `flipper_l/_r`, deer `antlers`; the octopus also has default `tentacle_hand_l/_r` and `tentacle_foot_l/_r` on the body's hand and foot sockets). |
 | `outfit.<npc>.glb` × 9 | Root `outfit_<npc>`; one child per piece (apron, sash, glasses, straw hat, boots...). |
 | `character-manifest.json` | Bones, sockets, slots, clip durations and loop flags, parts with their sockets, defaults and triangle counts. Validated by `CharacterManifestSchema` in `packages/shared/src/assets/characters.ts`. |
 

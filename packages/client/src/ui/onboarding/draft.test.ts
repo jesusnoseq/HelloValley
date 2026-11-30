@@ -91,7 +91,7 @@ describe("character", () => {
     expect(setAnimal(d, "frog").fur).toBe("leaf");
   });
 
-  it("cycles through all 16 animals in both directions", () => {
+  it("cycles through the whole animal roster in both directions", () => {
     expect(cycleAnimal("fox", -1)).toBe(ANIMALS[ANIMALS.length - 1]!.id);
     expect(cycleAnimal(ANIMALS[ANIMALS.length - 1]!.id, 1)).toBe("fox");
     let a = ANIMALS[0].id as (typeof ANIMALS)[number]["id"];
@@ -100,7 +100,7 @@ describe("character", () => {
       seen.add(a);
       a = cycleAnimal(a, 1);
     }
-    expect(seen.size).toBe(16);
+    expect(seen.size).toBe(ANIMALS.length);
   });
 });
 

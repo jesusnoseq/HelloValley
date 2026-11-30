@@ -80,7 +80,7 @@ Decorate apartment · review notebook (SRS) · unlock NPC stories
 
 A shared chibi humanoid rig, about 2.5 heads tall, with rounded limbs and toy-like proportions. Each animal has its own head mesh (with ears), plus an optional tail, muzzle and fur pattern, all attached to the same skeleton. Clothing is a T-shirt and trousers on the base body, tinted through material parameters.
 
-### 3.2 Animal roster (16)
+### 3.2 Animal roster (18)
 
 | Animal | Personality hint for flavour text | Notes |
 |---|---|---|
@@ -100,6 +100,8 @@ A shared chibi humanoid rig, about 2.5 heads tall, with rounded limbs and toy-li
 | Frog | Cheerful, quirky | Wide smile |
 | Sheep | Soft, dreamy | Wool cap mesh |
 | Deer | Graceful, gentle | Small antlers optional |
+| Celestial unicorn | Dreamy, curious | Gold horn, twilight mane and constellation freckles |
+| Octopus | Playful, inventive | Freckled mantle, four-tentacle beard, tentacle hands and feet |
 
 Fur colour comes from a per-animal set of 3–4 natural tints, so there are no neon foxes.
 
@@ -327,7 +329,7 @@ props: sign(bakery), awning, flowerbox×2           balcony        awning   sign
 - **Outputs**: `public/assets/kits/{style}/{module}.glb` plus `kit-manifest.json` (ids, sockets, bounds, variant count). The files are compressed with meshopt and textures are KTX2.
 - **Budgets**: a wall module is 150–600 tris and a hero prop up to 2k. The whole town is under 300k tris on screen and under 150 draw calls (instanced, and merged by material per building).
 - **Shared (style-neutral) modules**: terrain tiles, river banks, bridge supports, fishing dock, generic props (crates, barrels, baskets) and interior furniture.
-- **Characters**: one generated base body rig plus 16 animal heads and tails. Animations are scripted keyframes generated in bpy: idle, walk, run, sit, talk, wave, fish-cast, fish-reel, eat, cheer and the emotes.
+- **Characters**: one generated base body rig plus the animal heads and tails. Animations are scripted keyframes generated in bpy: idle, walk, run, sit, talk, wave, fish-cast, fish-reel, eat, cheer and the emotes.
 
 ### 7.3 Town styles
 

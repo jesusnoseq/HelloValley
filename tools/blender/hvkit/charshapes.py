@@ -42,8 +42,15 @@ class Shape:
     smooth: bool = True
     jitter: float = 0.04
     """Per-vertex brightness variation (the hand-painted look)."""
+    rings: Tuple[Tuple[Vec3, float, float], ...] = ()
+    """Sweep stations: centre and two elliptical radii normal to the path."""
+    axis: Vec3 = (1.0, 0.0, 0.0)
+    """Sweep reference: the ring width follows this axis projected off the path, so it must
+    never run along the path (curls in the YZ plane keep the X default)."""
 
     def estimated_tris(self) -> int:
+        if self.kind == "sweep":
+            return 2 * self.detail * len(self.rings) - 4
         if self.kind == "ellipsoid":
             return 20 * 4 ** (max(1, self.detail) - 1)
         if self.kind == "capsule":
@@ -127,6 +134,11 @@ class ShapeSet:
         fn(1.0)
         fn(-1.0)
         return self
+
+    def sweep(self, rings, slot: str, colour: Optional[str] = None, sides: int = 12, axis: Vec3 = (1.0, 0.0, 0.0)) -> "ShapeSet":
+        """Continuous tapered surface for locks, muzzles or tentacles. Width follows ``axis``
+        projected off the path (X by default)."""
+        return self._add("sweep", slot, colour, None, rings=tuple(rings), detail=sides, axis=tuple(axis))
 
     @property
     def slots(self) -> List[str]:

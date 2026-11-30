@@ -12,9 +12,9 @@ import { BUILDING_IDS, clockToMinutes, PLACE_IDS, TIMES_OF_DAY, WEATHERS } from 
 const HEX = /^#[0-9a-f]{6}$/;
 
 describe("animals", () => {
-  it("has 16 animals with 3–4 natural fur tints each", () => {
-    expect(ANIMALS).toHaveLength(16);
-    expect(new Set(ANIMALS.map((a) => a.id)).size).toBe(16);
+  it("has 18 animals with 3–4 fur tints each", () => {
+    expect(ANIMALS).toHaveLength(18);
+    expect(new Set(ANIMALS.map((a) => a.id)).size).toBe(ANIMALS.length);
     for (const animal of ANIMALS) {
       expect(animal.furTints.length, animal.id).toBeGreaterThanOrEqual(3);
       expect(animal.furTints.length, animal.id).toBeLessThanOrEqual(4);

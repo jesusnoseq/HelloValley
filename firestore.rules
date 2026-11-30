@@ -15,7 +15,7 @@ rules_version = '2';
 //
 // users/{uid}  (created by the server at onboarding)
 //   - name: string (2-16)                  server-only (moderated)
-//   - animal: string (one of 16 ids)       client-writable
+//   - animal: string (one of 18 ids)       client-writable
 //   - colors: map {fur, shirt, trousers}   client-writable
 //       fur: string (1-32, lowercase id)
 //       shirt/trousers: {swatch: palette id} or {h: [0,360), s: [0.2,0.7], l: [0.6,0.9]}
@@ -96,7 +96,8 @@ service cloud.firestore {
 
     function isAnimalId(value) {
       return value in ['fox', 'rabbit', 'cat', 'dog', 'bear', 'red_panda', 'raccoon', 'hedgehog',
-                       'otter', 'capybara', 'koala', 'penguin', 'owl', 'frog', 'sheep', 'deer'];
+                       'otter', 'capybara', 'koala', 'penguin', 'owl', 'frog', 'sheep', 'deer',
+                       'celestial_unicorn', 'octopus'];
     }
 
     function isSwatchId(value) {

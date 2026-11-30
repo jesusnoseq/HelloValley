@@ -126,6 +126,8 @@ export const en = {
   "animal.frog": "Frog",
   "animal.sheep": "Sheep",
   "animal.deer": "Deer",
+  "animal.celestial_unicorn": "Celestial unicorn",
+  "animal.octopus": "Octopus",
 
   "swatch.cream": "Cream",
   "swatch.butter": "Butter",

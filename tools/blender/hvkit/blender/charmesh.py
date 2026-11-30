@@ -106,6 +106,25 @@ def _torus(bm, major: float, minor: float, stretch: float, segs: int, rings: int
 
 
 def _shape_verts(bm, s: Shape) -> List:
+    if s.kind == "sweep":
+        centers = [Vector(c) for c, _, _ in s.rings]
+        rings, faces = [], []
+        for i, (_, width, depth) in enumerate(s.rings):
+            tangent = (centers[min(i + 1, len(centers) - 1)] - centers[max(0, i - 1)]).normalized()
+            normal = tangent.cross(Vector(s.axis)).normalized()
+            across = normal.cross(tangent)
+            ring = []
+            for j in range(s.detail):
+                angle = math.tau * j / s.detail
+                ring.append(bm.verts.new(centers[i] + across * (width * math.cos(angle)) + normal * (depth * math.sin(angle))))
+            if rings:
+                last = rings[-1]
+                for j in range(s.detail):
+                    faces.append(bm.faces.new((last[j - 1], last[j], ring[j], ring[j - 1])))
+            rings.append(ring)
+        faces.extend((bm.faces.new(rings[0][::-1]), bm.faces.new(rings[-1])))
+        bmesh.ops.recalc_face_normals(bm, faces=faces)
+        return [v for ring in rings for v in ring]
     if s.kind == "ellipsoid":
         verts = bmesh.ops.create_icosphere(bm, subdivisions=max(1, s.detail), radius=1.0)["verts"]
         bmesh.ops.transform(bm, matrix=_trs(s.center, s.rot, s.radii), verts=verts)

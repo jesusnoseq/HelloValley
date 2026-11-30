@@ -625,6 +625,74 @@
         "ear_l",
         "ear_r"
       ]
+    },
+    {
+      "id": "celestial_unicorn",
+      "file": "animal.celestial_unicorn.glb",
+      "tris": 2546,
+      "parts": [
+        {
+          "name": "head",
+          "socket": "head",
+          "default": true,
+          "tris": 2170
+        },
+        {
+          "name": "tail",
+          "socket": "tail",
+          "default": true,
+          "tris": 376
+        }
+      ],
+      "sockets": [
+        "hat",
+        "face",
+        "ear_l",
+        "ear_r"
+      ]
+    },
+    {
+      "id": "octopus",
+      "file": "animal.octopus.glb",
+      "tris": 2976,
+      "parts": [
+        {
+          "name": "head",
+          "socket": "head",
+          "default": true,
+          "tris": 2184
+        },
+        {
+          "name": "tentacle_hand_l",
+          "socket": "hand_l",
+          "default": true,
+          "tris": 180
+        },
+        {
+          "name": "tentacle_foot_l",
+          "socket": "foot_l",
+          "default": true,
+          "tris": 216
+        },
+        {
+          "name": "tentacle_hand_r",
+          "socket": "hand_r",
+          "default": true,
+          "tris": 180
+        },
+        {
+          "name": "tentacle_foot_r",
+          "socket": "foot_r",
+          "default": true,
+          "tris": 216
+        }
+      ],
+      "sockets": [
+        "hat",
+        "face",
+        "ear_l",
+        "ear_r"
+      ]
     }
   ],
   "outfits": [
