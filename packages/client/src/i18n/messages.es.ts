@@ -258,6 +258,8 @@ export const es: Catalog = {
   "speech.script.romanized": "Escritura: solo romanizada (pulsa para cambiar)",
   "speech.script.cycle": "Escritura nativa → ambas → romanizada",
   "speech.translation.show": "Mostrar la traducción",
+  "speech.translation.pending": "Traduciendo…",
+  "speech.translation.unavailable": "Ahora no hay traducción. Inténtalo más tarde.",
   "speech.save": "Pulsa para guardarla en tu cuaderno",
   "speech.saved": "Guardada en tu cuaderno",
   "speech.audio.replay": "Volver a escuchar la frase",

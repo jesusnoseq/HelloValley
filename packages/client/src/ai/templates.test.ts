@@ -60,7 +60,7 @@ describe("NPC turn runner", () => {
     const { port, calls } = scripted([JSON.stringify(garbled)]);
     const result = await createNpcTurnRunner({ chat: port, cloudEnabled: true }).run(input("es", "A1", "pan"));
     expect(calls[0]!.lang).toBe("es");
-    expect(result.ok && result.reply.suggestedReplies.map((r) => r.text)).toEqual(suggestions.map((r) => r.text));
+    expect(result.ok && result.reply.suggestedReplies.map((r) => r.text)).toEqual(suggestions.map((r) => (typeof r === "string" ? r : r.text)));
   });
 
   it("reads the active template id on every turn (build plan M38: Remote Config)", async () => {

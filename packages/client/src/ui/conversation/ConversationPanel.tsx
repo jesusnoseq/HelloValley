@@ -21,8 +21,9 @@ import type { MessageKey } from "../../i18n/messages.en";
 import { type Card, type ConversationNotice, type ConversationState, type LogEntry, useConversation } from "../../state/conversationStore";
 import { RecipeCard } from "../food/RecipeCard";
 import { useSettings } from "../../settings/settingsStore";
-import { MicIcon, SendIcon } from "../icons";
+import { GlobeIcon, MicIcon, SendIcon } from "../icons";
 import { type LangInfo, langInfo, ScriptToggle, SpeechLine, useLineScript } from "../speech/SpeechBubble";
+import { useLineTranslation } from "../speech/lineTranslation";
 import { emitSaveWord } from "../speech/wordEvents";
 import { VoiceControls } from "../speech/VoiceControls";
 import type { VoicePlayer } from "../speech/voicePlayer";
@@ -144,7 +145,7 @@ export function ConversationPanel({ controller, tts, voice, speech, loadFont }: 
 
   const onInputKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowUp" && text === "") {
-      const first = panel.current?.querySelector<HTMLButtonElement>(".hv-suggestion > button");
+      const first = panel.current?.querySelector<HTMLButtonElement>(".hv-suggestion__pick");
       if (first) {
         e.preventDefault();
         e.stopPropagation();
@@ -452,7 +453,7 @@ function Suggestions({
   const group = useRef<HTMLDivElement>(null);
   const hintId = useId();
   const onKeyDown = (e: ReactKeyboardEvent) => {
-    const buttons = [...(group.current?.querySelectorAll<HTMLButtonElement>(".hv-suggestion > button") ?? [])];
+    const buttons = [...(group.current?.querySelectorAll<HTMLButtonElement>(".hv-suggestion__pick") ?? [])];
     const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
     if (at < 0) return;
     const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
@@ -476,17 +477,26 @@ function Suggestions({
   );
 }
 
+/**
+ * One suggested reply: a click sends it. Hovering or focusing shows its reading (non-Latin
+ * scripts); its translation is asked for only on a click of its 🌐 button (`useLineTranslation`).
+ */
 function Suggestion({ suggestion, lang, nativeLang, disabled, onPick }: { suggestion: SuggestedReply; lang: string | undefined; nativeLang: string | undefined; disabled: boolean; onPick: () => void }) {
+  const { t } = useI18n();
   const tipId = useId();
   const [tip, setTip] = useState(false);
-  const hasTip = suggestion.translation !== "" || suggestion.reading !== undefined;
+  const [open, setOpen] = useState(false);
+  const canTranslate = lang !== undefined && nativeLang !== undefined;
+  const { translation, request } = useLineTranslation(suggestion.text, suggestion.translation, lang ?? "", nativeLang ?? "");
+  const showTip = open || (tip && suggestion.reading !== undefined);
   return (
     <span className="hv-suggestion" onPointerEnter={() => setTip(true)} onPointerLeave={() => setTip(false)}>
       <button
         type="button"
+        className="hv-suggestion__pick"
         lang={lang}
         aria-disabled={disabled || undefined}
-        aria-describedby={tip && hasTip ? tipId : undefined}
+        aria-describedby={showTip ? tipId : undefined}
         onFocus={() => setTip(true)}
         onBlur={() => setTip(false)}
         onClick={() => {
@@ -495,10 +505,36 @@ function Suggestion({ suggestion, lang, nativeLang, disabled, onPick }: { sugges
       >
         {suggestion.text}
       </button>
-      {tip && hasTip ? (
-        <span role="tooltip" id={tipId} className="hv-suggestion__tip">
-          {suggestion.reading ? <span lang={lang ? langInfo(lang).latinTag : undefined}>{suggestion.reading} · </span> : null}
-          <span lang={nativeLang}>{suggestion.translation}</span>
+      {canTranslate ? (
+        <button
+          type="button"
+          className="hv-suggestion__globe"
+          aria-label={t("speech.translation.show")}
+          aria-expanded={open}
+          aria-controls={tipId}
+          onClick={() => {
+            if (!open) request();
+            setOpen(!open);
+          }}
+        >
+          <GlobeIcon />
+        </button>
+      ) : null}
+      {showTip ? (
+        <span role="tooltip" id={tipId} className="hv-suggestion__tip" aria-live="polite">
+          {suggestion.reading ? (
+            <span lang={lang ? langInfo(lang).latinTag : undefined}>
+              {suggestion.reading}
+              {open ? " · " : ""}
+            </span>
+          ) : null}
+          {open ? (
+            translation.status === "done" ? (
+              <span lang={nativeLang}>{translation.text}</span>
+            ) : (
+              <span>{t(translation.status === "unavailable" ? "speech.translation.unavailable" : "speech.translation.pending")}</span>
+            )
+          ) : null}
         </span>
       ) : null}
     </span>

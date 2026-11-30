@@ -58,8 +58,6 @@ output:
             type: string
           reading:
             type: string
-          translation:
-            type: string
           emotion:
             type: string
           ttsTags:
@@ -82,7 +80,7 @@ output:
                 pos:
                   type: string
               required: [surface, gloss]
-        required: [text, translation, tokens]
+        required: [text, tokens]
     suggestedReplies:
       type: array
       description: What the player could say back to the NPC next, in the player's voice (never the NPC's)
@@ -93,9 +91,7 @@ output:
             type: string
           reading:
             type: string
-          translation:
-            type: string
-        required: [text, translation]
+        required: [text]
     correction?(object):
       original?: string
       better?: string
@@ -271,9 +267,8 @@ coins, pipes of tea. Dislikes: being rushed.
 - Keep content friendly for teens. Deflect inappropriate topics in character.
 
 # Output
-Return ONLY JSON matching the schema: lines (with tokens, readings and translations into
-{{native}}), suggestedReplies (in {{target}}, {{num_suggestions}} items, with {{native}}
-translations), optional correction/teach, actions.
+Return ONLY JSON matching the schema: lines (with tokens and readings), suggestedReplies
+(in {{target}}, {{num_suggestions}} items), optional correction/teach, actions.
 
 suggestedReplies are NOT your lines. They are what the PLAYER ({{player_name}}) could say back
 to you next, written from the player's point of view: "I" is the player, "you" is you,

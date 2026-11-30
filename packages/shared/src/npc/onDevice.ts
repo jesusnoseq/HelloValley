@@ -48,6 +48,10 @@ export function needsReadings(targetLang: string): boolean {
  * `readings: false` (Latin-script targets) leaves out every `reading` and `romanized`: Nano filled
  * them with a copy of the word anyway, which made the answer longer and slower for nothing. The
  * on-device schema never asks for `ttsTags` (TTS reads the line text instead, `ttsTranscript`).
+ *
+ * No `translation` either, for lines or suggested replies: every Nano decoding loop seen in Chrome
+ * was inside one (a translation that drifted into another language and repeated), and the player
+ * asks for a translation with the 🌐 button when they want one.
  */
 export function npcTurnJsonSchema({ readings }: { readings: boolean }): AiJsonSchema {
   const reading = (): Record<string, AiJsonSchema> => (readings ? { reading: s() } : {});
@@ -61,7 +65,6 @@ export function npcTurnJsonSchema({ readings }: { readings: boolean }): AiJsonSc
           {
             text: s(),
             ...reading(),
-            translation: s(),
             emotion: { type: "string", enum: [...NPC_EMOTIONS] },
             tokens: {
               type: "array",
@@ -80,14 +83,17 @@ export function npcTurnJsonSchema({ readings }: { readings: boolean }): AiJsonSc
               ),
             },
           },
-          ["text", "translation", "tokens"],
+          ["text", "tokens"],
         ),
       },
       suggestedReplies: {
         type: "array",
         description: "What the player could say back to the NPC next, in the player's voice (never the NPC's)",
         maxItems: NPC_TURN_MAX_SUGGESTIONS,
-        items: obj({ text: s(), ...reading(), translation: s() }, ["text", "translation"]),
+        // Latin scripts: plain strings. As `{text}` objects, Nano kept trying to add a translation
+        // after the text and looped when the closed object refused it (2/9 answers lost in an A/B
+        // run in Chrome; 0/9 as strings, and shorter answers).
+        items: readings ? obj({ text: s(), reading: s() }, ["text"]) : s(),
       },
       correction: obj({ original: s(), better: s(), note: s() }, []),
       teach: obj({ phrase: s(), ...reading(), meaning: s() }, ["phrase"]),

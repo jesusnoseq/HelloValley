@@ -39,7 +39,8 @@ export const NpcLineSchema = z
   .object({
     text: z.string().trim().min(1).max(TOKEN_LIMITS.text),
     reading: optionalText(TOKEN_LIMITS.translation),
-    translation: z.string().trim().max(TOKEN_LIMITS.translation),
+    // NPC turns no longer ask for it (the 🌐 button translates on demand); openers and canned lines still carry it.
+    translation: z.string().trim().max(TOKEN_LIMITS.translation).default(""),
     emotion: z.enum(NPC_EMOTIONS).optional().catch(undefined),
     ttsTags: optionalText(TTS_TAGS_MAX_LENGTH),
     tokens: z.array(TokenSchema).min(1).max(TOKEN_LIMITS.tokens),
@@ -80,7 +81,11 @@ export const NpcTurnReplySchema = z
   .object({
     // A fourth line or suggestion is cut, not fatal; a runaway list is.
     lines: z.array(NpcLineSchema).min(1).max(NPC_TURN_MAX_LINES * 2),
-    suggestedReplies: z.array(SuggestedReplySchema).max(NPC_TURN_MAX_SUGGESTIONS * 3).default([]),
+    // The on-device constraint asks for plain strings for Latin-script targets (`npcTurnJsonSchema`).
+    suggestedReplies: z
+      .array(z.union([SuggestedReplySchema, z.string().transform((text) => ({ text })).pipe(SuggestedReplySchema)]))
+      .max(NPC_TURN_MAX_SUGGESTIONS * 3)
+      .default([]),
     correction: CorrectionSchema.optional().catch(undefined),
     teach: TeachSchema.optional().catch(undefined),
     actions: NpcActionListSchema.default([]),

@@ -260,6 +260,8 @@ export const en = {
   "speech.script.romanized": "Script: romanized only (click to change)",
   "speech.script.cycle": "Native script → both → romanized",
   "speech.translation.show": "Show the translation",
+  "speech.translation.pending": "Translating…",
+  "speech.translation.unavailable": "No translation right now. Try again later.",
   "speech.save": "Click to save to your notebook",
   "speech.saved": "Saved to your notebook",
   "speech.audio.replay": "Play the line again",

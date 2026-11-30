@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lineText, type SaveWordDraft, type ScriptCode, type TokenizedLine } from "@hellovalley/shared";
 import { REQUIRED_FIXTURE_IDS, SPEECH_FIXTURES, type SpeechFixture } from "./fixtures";
+import type { TranslateRequest, TranslateResult, Translator } from "../../ai/translate";
 import { ensureScriptFont, resetFontLoader } from "./fontLoader";
+import { LineTranslatorContext } from "./lineTranslation";
 import { SCRIPT_MODE_STORAGE_KEY, scriptModeStore, setScriptModeSink } from "./scriptModeStore";
 import { SpeechBubble } from "./SpeechBubble";
 import { onSaveWord } from "./wordEvents";
@@ -213,6 +215,54 @@ describe("words and translations", () => {
     expect(globe.getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(globe);
     expect(screen.queryByText("Do you want a coffee with milk?")).toBeNull();
+  });
+
+  it("asks for a missing translation on the 🌐 click only, and shows it when it arrives", async () => {
+    const calls: TranslateRequest[] = [];
+    let answer: (r: TranslateResult) => void = () => {};
+    const translator: Translator = {
+      translate: (request) => {
+        calls.push(request);
+        return new Promise((resolve) => (answer = resolve));
+      },
+    };
+    const shown = vi.fn();
+    const line: TokenizedLine = { ...fixture("es").lines[0]!, translation: "" };
+    render(
+      <LineTranslatorContext.Provider value={translator}>
+        <SpeechBubble lines={[line]} lang="es" nativeLang="en" source="npc:baker" loadFont={noFont} onTranslationShown={shown} />
+      </LineTranslatorContext.Provider>,
+    );
+    expect(calls).toEqual([]);
+    const globe = screen.getByRole("button", { name: "Show the translation" });
+    fireEvent.click(globe);
+    expect(calls).toEqual([expect.objectContaining({ text: lineText(line, "Latn"), from: "es", to: "en" })]);
+    expect(screen.getByText("Translating…")).toBeTruthy();
+    expect(shown).not.toHaveBeenCalled();
+    await act(async () => answer({ ok: true, text: "Coffee with milk?", via: "on-device" }));
+    expect(screen.getByText("Coffee with milk?").getAttribute("lang")).toBe("en");
+    expect(shown).toHaveBeenCalledTimes(1);
+    // Closing and opening again reuses it.
+    fireEvent.click(globe);
+    fireEvent.click(globe);
+    expect(calls).toHaveLength(1);
+    expect(screen.getByText("Coffee with milk?")).toBeTruthy();
+  });
+
+  it("says when no translation could be made, and tries again on the next open", async () => {
+    let calls = 0;
+    const translator: Translator = { translate: () => (calls++, Promise.resolve({ ok: false, reason: "unavailable" })) };
+    render(
+      <LineTranslatorContext.Provider value={translator}>
+        <SpeechBubble lines={[{ ...fixture("es").lines[0]!, translation: "" }]} lang="es" nativeLang="en" source="npc:baker" loadFont={noFont} />
+      </LineTranslatorContext.Provider>,
+    );
+    const globe = screen.getByRole("button", { name: "Show the translation" });
+    await act(async () => fireEvent.click(globe));
+    expect(screen.getByText("No translation right now. Try again later.")).toBeTruthy();
+    fireEvent.click(globe);
+    await act(async () => fireEvent.click(globe));
+    expect(calls).toBe(2);
   });
 
   it("keeps only the last three lines", () => {

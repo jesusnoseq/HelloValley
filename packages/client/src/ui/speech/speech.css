@@ -88,6 +88,13 @@
   color: #5c5764;
 }
 
+/* Asked for on the 🌐 click (NPC turns carry no translation): a lighter note while it loads. */
+.hv-line__translation[data-status="pending"],
+.hv-line__translation[data-status="unavailable"] {
+  font-weight: 500;
+  font-style: italic;
+}
+
 .hv-word-wrap {
   position: relative;
   display: inline-block;

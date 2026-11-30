@@ -337,9 +337,39 @@
 
 .hv-suggestion {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
 }
 
-.hv-suggestion > button {
+/* The suggestion's 🌐: its translation, asked for on click (the pick button sends the reply). */
+.hv-suggestion__globe {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  padding: 0;
+  color: #6b6672;
+  cursor: help;
+}
+
+.hv-suggestion__globe:hover,
+.hv-suggestion__globe[aria-expanded="true"] {
+  background: #f4eee4;
+  color: #3d3a44;
+}
+
+.hv-suggestion__globe:focus-visible {
+  outline: 2px solid #6c8ef5;
+  outline-offset: 1px;
+}
+
+.hv-suggestion > .hv-suggestion__pick {
   min-height: 36px;
   padding: 6px 14px;
   border-radius: 999px;
@@ -350,13 +380,13 @@
   text-align: start;
 }
 
-.hv-suggestion > button:hover:not([aria-disabled="true"]) {
+.hv-suggestion > .hv-suggestion__pick:hover:not([aria-disabled="true"]) {
   background: #fff1dd;
   border-color: #f2c9a0;
 }
 
 /* While the NPC answers, the conversation's buttons wait (suggestions keep focus: aria-disabled). */
-.hv-suggestion > button[aria-disabled="true"],
+.hv-suggestion > .hv-suggestion__pick[aria-disabled="true"],
 .hv-convo button:disabled:not(.hv-convo__send):not(.hv-voice__button) {
   opacity: 0.55;
   cursor: default;

@@ -64,9 +64,8 @@ language-learning game. Stay in character at all times.
 - Keep content friendly for teens. Deflect inappropriate topics in character.
 
 # Output
-Return ONLY JSON matching the schema: lines (with tokens, readings and translations into
-{{native}}), suggestedReplies (in {{target}}, {{num_suggestions}} items, with {{native}}
-translations), optional correction/teach, actions.
+Return ONLY JSON matching the schema: lines (with tokens and readings), suggestedReplies
+(in {{target}}, {{num_suggestions}} items), optional correction/teach, actions.
 
 suggestedReplies are NOT your lines. They are what the PLAYER ({{player_name}}) could say back
 to you next, written from the player's point of view: "I" is the player, "you" is you,
@@ -110,11 +109,10 @@ Input method: {{"suggested reply" | "typed" | "spoken"}}
       "type": "array", "minItems": 1, "maxItems": 3,
       "items": {
         "type": "object",
-        "required": ["text", "translation", "tokens"],
+        "required": ["text", "tokens"],
         "properties": {
           "text": { "type": "string", "description": "Line in the target language" },
           "reading": { "type": "string", "description": "Full romanization, only for non-Latin scripts" },
-          "translation": { "type": "string", "description": "Natural translation into the native language" },
           "emotion": { "type": "string", "enum": ["neutral", "happy", "excited", "sad", "annoyed", "whisper", "tired", "proud", "nostalgic"] },
           "ttsTags": { "type": "string", "description": "Optional transcript with inline tags like <laugh>, <sigh>, <short pause>" },
           "tokens": {
@@ -139,8 +137,8 @@ Input method: {{"suggested reply" | "typed" | "spoken"}}
       "type": "array", "maxItems": 3,
       "description": "What the player could say back to the NPC next, in the player's voice (never the NPC's)",
       "items": {
-        "type": "object", "required": ["text", "translation"],
-        "properties": { "text": { "type": "string" }, "reading": { "type": "string" }, "translation": { "type": "string" } }
+        "type": "object", "required": ["text"],
+        "properties": { "text": { "type": "string" }, "reading": { "type": "string" } }
       }
     },
     "correction": {
@@ -337,6 +335,8 @@ Translate into {{to_lang}}. Keep the tone (casual or formal) and emoji. Do not a
 Text: "{{text}}"
 Return JSON: {"translation":"…"}
 ```
+
+NPC turn lines and suggested replies carry no translation (§1.3). The 🌐 button on a line or a suggestion asks for this translation into the player's native language on click, cached per text and language.
 
 ### 5.3 P2P chat render (client)
 

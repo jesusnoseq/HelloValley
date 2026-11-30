@@ -77,7 +77,7 @@ describe("on-device NPC turn prompt", () => {
     expect(line.emotion!.enum).toEqual([...NPC_EMOTIONS]);
     expect(line.tokens!.items!.properties!.pos!.enum).toEqual([...POS_TAGS]);
     // An answer shaped like the one Nano gave without the bound is rejected by the parser.
-    const reply = { lines: [{ text: "¡Hola!", translation: "Hi!", tokens: [] }], suggestedReplies: [], actions: [] };
+    const reply = { lines: [{ text: "¡Hola!", tokens: [] }], suggestedReplies: [], actions: [] };
     expect(parseNpcTurnReply(JSON.stringify(reply)).ok).toBe(false);
   });
 
@@ -85,7 +85,24 @@ describe("on-device NPC turn prompt", () => {
     const { frontmatter } = splitDotprompt(source);
     for (const field of Object.keys(NPC_TURN_JSON_SCHEMA.properties!)) expect(frontmatter).toMatch(new RegExp(String.raw`^ {4}${field}\??(\(object\))?:`, "m"));
     const line = NPC_TURN_JSON_SCHEMA.properties!.lines!.items!;
-    expect(line.required).toEqual(["text", "translation", "tokens"]);
+    expect(line.required).toEqual(["text", "tokens"]);
+    // No sentence translations in either: the 🌐 button asks for one on demand.
+    expect(frontmatter).not.toMatch(/translation/);
+  });
+
+  it("asks for no translations (every Nano loop seen was inside one)", () => {
+    for (const readings of [true, false]) expect(JSON.stringify(npcTurnJsonSchema({ readings }))).not.toMatch(/"translation"/);
+    // Latin scripts: suggestions are plain strings (as `{text}` objects Nano looped trying to add a
+    // translation); non-Latin ones keep their reading.
+    expect(npcTurnJsonSchema({ readings: false }).properties!.suggestedReplies!.items).toEqual({ type: "string" });
+    expect(npcTurnJsonSchema({ readings: true }).properties!.suggestedReplies!.items!.required).toEqual(["text"]);
+    // A turn without translations parses, with empty ones for the UI to fill on demand.
+    const parsed = parseNpcTurnReply(JSON.stringify({ lines: [{ text: "¡Hola!", tokens: [{ surface: "Hola", gloss: "hi" }] }], suggestedReplies: ["Sí", { text: "No", reading: "no" }], actions: [] }));
+    expect(parsed.ok && parsed.reply.lines[0]!.translation).toBe("");
+    expect(parsed.ok && parsed.reply.suggestedReplies).toEqual([
+      { text: "Sí", translation: "" },
+      { text: "No", reading: "no", translation: "" },
+    ]);
   });
 
   it("ends with the turn rules, after the player's message and before the JSON request", () => {
@@ -107,7 +124,7 @@ describe("on-device NPC turn prompt", () => {
     const full = npcTurnJsonSchema({ readings: true });
     expect(full).toEqual(NPC_TURN_JSON_SCHEMA);
     const line = full.properties!.lines!.items!.properties!;
-    expect(Object.keys(line)).toEqual(["text", "reading", "translation", "emotion", "tokens"]);
+    expect(Object.keys(line)).toEqual(["text", "reading", "emotion", "tokens"]);
     expect(Object.keys(line.tokens!.items!.properties!)).toEqual(["surface", "lemma", "reading", "romanized", "pos", "gloss"]);
     expect(full.properties!.suggestedReplies!.items!.properties!.reading).toBeDefined();
     expect(full.properties!.teach!.properties!.reading).toBeDefined();
@@ -115,8 +132,8 @@ describe("on-device NPC turn prompt", () => {
     expect(line.tokens!.items!.properties!.gloss!.description).toBe(ON_DEVICE_GLOSS_DESCRIPTION);
     // A Latin-script answer under the light schema still parses.
     const reply = {
-      lines: [{ text: "¡Hola!", translation: "Hi!", emotion: "happy", tokens: [{ surface: "Hola", lemma: "hola", pos: "interj", gloss: "hi" }, { surface: "!", gloss: "" }] }],
-      suggestedReplies: [{ text: "Quiero pan", translation: "I want bread" }],
+      lines: [{ text: "¡Hola!", emotion: "happy", tokens: [{ surface: "Hola", lemma: "hola", pos: "interj", gloss: "hi" }, { surface: "!", gloss: "" }] }],
+      suggestedReplies: ["Quiero pan"],
       actions: [],
     };
     expect(parseNpcTurnReply(JSON.stringify(reply)).ok).toBe(true);

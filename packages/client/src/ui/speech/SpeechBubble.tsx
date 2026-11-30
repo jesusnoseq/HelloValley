@@ -8,6 +8,7 @@ import {
   isPunctuation,
   japaneseKana,
   linePieces,
+  lineText,
   nextScriptMode,
   romanizedPieces,
   type Romanization,
@@ -26,6 +27,7 @@ import { useI18n } from "../../i18n/I18nProvider";
 import type { MessageKey } from "../../i18n/messages.en";
 import { GlobeIcon } from "../icons";
 import { ensureScriptFont } from "./fontLoader";
+import { useLineTranslation } from "./lineTranslation";
 import { scriptModeStore, useStoredScriptMode } from "./scriptModeStore";
 import { emitSaveWord } from "./wordEvents";
 import "./speech.css";
@@ -169,8 +171,8 @@ export interface LineProps {
 }
 
 /**
- * One line of NPC speech: hoverable, savable words, and its translation on a click of 🌐.
- * Memoized: the conversation thread re-renders on every keystroke and streamed chunk.
+ * One line of NPC speech: hoverable, savable words, and its translation on a click of 🌐 (asked
+ * for on that click when the line has none, `useLineTranslation`). Memoized: the conversation thread re-renders on every keystroke and streamed chunk.
  */
 export const SpeechLine = memo(function SpeechLine({ line, info, mode, nativeLang, source, onSave, onTranslationShown }: LineProps) {
   const { t } = useI18n();
@@ -182,11 +184,12 @@ export const SpeechLine = memo(function SpeechLine({ line, info, mode, nativeLan
   const translationRef = useRef<HTMLParagraphElement>(null);
   const native = mode !== "romanized";
   const pieces = useMemo(() => (native ? linePieces(line, info.script) : romanizedPieces(line, info.script)), [native, line, info.script]);
-  const hasTranslation = line.translation !== "";
-  const showTranslation = open && hasTranslation;
+  const { translation, request } = useLineTranslation(lineText(line, info.script), line.translation, info.lang, nativeLang);
+  const showTranslation = open;
+  const translated = open && translation.status === "done";
   useEffect(() => {
-    if (showTranslation) onTranslationShown?.(line);
-  }, [showTranslation, line, onTranslationShown]);
+    if (translated) onTranslationShown?.(line);
+  }, [translated, line, onTranslationShown]);
   // The conversation thread scrolls: the newest line's translation opens below the fold.
   useEffect(() => {
     if (showTranslation) translationRef.current?.scrollIntoView?.({ block: "nearest" });
@@ -233,14 +236,26 @@ export const SpeechLine = memo(function SpeechLine({ line, info, mode, nativeLan
           aria-label={t("speech.translation.show")}
           aria-expanded={showTranslation}
           aria-controls={`${id}-translation`}
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => {
+            if (!open) request();
+            setOpen(!open);
+          }}
         >
           <GlobeIcon />
         </button>
       </div>
       {showTranslation ? (
-        <p ref={translationRef} id={`${id}-translation`} className="hv-line__translation" lang={nativeLang} dir="auto">
-          {line.translation}
+        <p
+          ref={translationRef}
+          id={`${id}-translation`}
+          className="hv-line__translation"
+          data-status={translation.status}
+          aria-live="polite"
+          aria-busy={translation.status === "pending" || undefined}
+          lang={translation.status === "done" ? nativeLang : undefined}
+          dir="auto"
+        >
+          {translation.status === "done" ? translation.text : t(translation.status === "unavailable" ? "speech.translation.unavailable" : "speech.translation.pending")}
         </p>
       ) : null}
     </div>

@@ -14,6 +14,9 @@ import { ConversationLayer } from "./ConversationLayer";
 import { fakeNpcAi, fakeNpcServer } from "./fakeNpc";
 import type { SpeechInput } from "./speechInput";
 
+/** The suggestion buttons of a group (each suggestion also has a 🌐 button). */
+const picks = (group: string) => [...screen.getByRole("group", { name: group }).querySelectorAll<HTMLButtonElement>(".hv-suggestion__pick")];
+
 // Node's own (file-less) Web Storage global hides jsdom's: use jsdom's (the script mode store reads it).
 vi.hoisted(() => {
   const { window } = (globalThis as unknown as { jsdom: { window: Window } }).jsdom;
@@ -106,7 +109,7 @@ describe("conversation panel: a full shop conversation", () => {
     const input = screen.getByRole("textbox", { name: "Your reply in Spanish" });
     await waitFor(() => expect(active()).toBe(input));
     // A1: three starter suggestions.
-    expect(within(screen.getByRole("group", { name: "Suggested replies" })).getAllByRole("button")).toHaveLength(3);
+    expect(picks("Suggested replies")).toHaveLength(3);
 
     // Type a line; the on-device check offers a better version and focus goes to "Use this".
     await type("Quiero pan");
@@ -126,13 +129,14 @@ describe("conversation panel: a full shop conversation", () => {
     expect(server.inventory()).toEqual([{ itemId: "bread", qty: 1 }]);
     expect(server.sent.find((s) => s.type === ClientMessage.NpcConfirm)?.payload).toMatchObject({ tradeId: "trade-1", accept: true });
 
-    // Back in the reply box: ↑ goes to the model's suggestions, → moves, and focus shows the translation.
+    // Back in the reply box: ↑ goes to the model's suggestions and → moves between them. Focus
+    // shows no translation: that waits for a click of the suggestion's 🌐.
     await waitFor(() => expect(active()).toBe(input));
     await press("ArrowUp");
     expect(active().textContent).toBe("Sí, por favor.");
     await press("ArrowRight");
     expect(active().textContent).toBe("¿Cuánto cuesta?");
-    expect(screen.getByRole("tooltip").textContent).toBe("How much is it?");
+    expect(screen.queryByRole("tooltip")).toBeNull();
     await press("ArrowRight");
     await press("ArrowRight");
     // Past the last one, focus returns to the reply box.
@@ -155,10 +159,13 @@ describe("conversation panel: a full shop conversation", () => {
     fireEvent.click(screen.getByRole("button", { name: /Talk to the Baker/ }));
     const dialog = await screen.findByRole("dialog", { name: "Talking with the Baker" });
     await waitFor(() => expect(within(dialog).getAllByText("cariño").length).toBeGreaterThan(0));
-    // Hovering a suggestion shows its translation; clicking sends it as is.
+    // Hovering a suggestion shows nothing; its 🌐 shows the translation; clicking it sends it as is.
     const ask = screen.getByRole("button", { name: "¿Qué tienes hoy?" });
     fireEvent.pointerEnter(ask.parentElement!);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    fireEvent.click(within(ask.parentElement!).getByRole("button", { name: "Show the translation" }));
     expect(screen.getByRole("tooltip").textContent).toBe("What do you have today?");
+    expect(ai.calls).toEqual([]);
     fireEvent.click(ask);
     await waitFor(() => expect(ai.calls).toEqual(["¿Qué tienes hoy?"]));
     // Hovering a word of the reply shows its gloss (M19 bubble).
@@ -217,8 +224,8 @@ describe("conversation panel: a full shop conversation", () => {
     setup(null, "C1");
     standAtBaker();
     fireEvent.click(screen.getByRole("button", { name: /Talk to the Baker/ }));
-    const starter = await screen.findByRole("group", { name: "Finish this sentence" });
-    const buttons = within(starter).getAllByRole("button");
+    await screen.findByRole("group", { name: "Finish this sentence" });
+    const buttons = picks("Finish this sentence");
     expect(buttons.map((b) => b.textContent)).toEqual(["¡Hola!"]);
     fireEvent.click(buttons[0]!);
     expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("¡Hola!");
@@ -257,14 +264,14 @@ describe("conversation panel: waiting on the NPC", () => {
     expect((screen.getByRole("button", { name: "Play the line again at 0.75× speed" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("button", { name: "Play the line again" })).toBeNull();
 
-    const suggestions = within(screen.getByRole("group", { name: "Suggested replies" })).getAllByRole("button");
+    const suggestions = picks("Suggested replies");
     fireEvent.click(suggestions[0]!);
     // Thinking: the streamed text shows with the dots after it, and the buttons wait.
     await waitFor(() => expect(document.querySelector(".hv-msg__bubble--thinking")?.textContent).toContain("¿Qué quieres,"));
     expect(document.querySelector(".hv-msg__bubble--thinking .hv-dots")).toBeTruthy();
-    for (const b of within(screen.getByRole("group", { name: "Suggested replies" })).getAllByRole("button")) expect(b.getAttribute("aria-disabled")).toBe("true");
+    for (const b of picks("Suggested replies")) expect(b.getAttribute("aria-disabled")).toBe("true");
     const callsBefore = ai.calls.length;
-    fireEvent.click(within(screen.getByRole("group", { name: "Suggested replies" })).getAllByRole("button")[1]!);
+    fireEvent.click(picks("Suggested replies")[1]!);
     expect(ai.calls.length).toBe(callsBefore);
     // Typing ahead still works.
     const input = screen.getByRole("textbox", { name: "Your reply in Spanish" });
@@ -273,7 +280,7 @@ describe("conversation panel: waiting on the NPC", () => {
     await act(async () => finish());
     await waitFor(() => expect(document.querySelector(".hv-msg__bubble--thinking")).toBeNull());
     // The reply is in while its voice is still loading; the buttons work again.
-    await waitFor(() => expect(within(screen.getByRole("group", { name: "Suggested replies" })).getAllByRole("button")[0]!.getAttribute("aria-disabled")).toBeNull());
+    await waitFor(() => expect(picks("Suggested replies")[0]!.getAttribute("aria-disabled")).toBeNull());
     expect((screen.getByRole("button", { name: "Loading the voice…" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
