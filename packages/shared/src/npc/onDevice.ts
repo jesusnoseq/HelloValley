@@ -1,5 +1,6 @@
 import { renderTemplateBody, splitDotprompt } from "../ai/dotprompt";
 import type { AiJsonSchema } from "../ai/schemas";
+import { getLanguage } from "../data/languages";
 import { POS_TAGS } from "../language/tokens";
 import { MAX_ACTIONS_PER_TURN } from "./actions";
 import type { NpcTurnRequest } from "./prompt";
@@ -28,50 +29,80 @@ const obj = (properties: Record<string, AiJsonSchema>, required: string[]): AiJs
 export const ON_DEVICE_MAX_TOKENS_PER_LINE = 40;
 
 /**
+ * The token gloss, described in the constraint (Chrome shows the schema to the model): without it,
+ * Gemini Nano often filled `gloss` with part-of-speech names ("conjunction, adjective").
+ */
+export const ON_DEVICE_GLOSS_DESCRIPTION = "What this word means, in 1-3 words of the player's native language (never its part of speech)";
+
+/** Whether answers in this target language carry a `reading` (non-Latin scripts, as `scriptNote`). */
+export function needsReadings(targetLang: string): boolean {
+  return (getLanguage(targetLang)?.romanization ?? null) !== null;
+}
+
+/**
  * The `npc-turn` template's output schema as plain JSON Schema (the on-device `responseConstraint`).
  * Every array is bounded: without `minItems`, Gemini Nano answers `"tokens": []` for every line
  * (and the whole turn fails validation); without `maxItems`, it can loop on a list until the
  * answer passes `NPC_TURN_MAX_OUTPUT_CHARS` and is aborted.
+ *
+ * `readings: false` (Latin-script targets) leaves out every `reading` and `romanized`: Nano filled
+ * them with a copy of the word anyway, which made the answer longer and slower for nothing. The
+ * on-device schema never asks for `ttsTags` (TTS reads the line text instead, `ttsTranscript`).
  */
-export const NPC_TURN_JSON_SCHEMA: AiJsonSchema = obj(
-  {
-    lines: {
-      type: "array",
-      minItems: 1,
-      maxItems: NPC_TURN_MAX_LINES,
-      items: obj(
-        {
-          text: s(),
-          reading: s(),
-          translation: s(),
-          emotion: { type: "string", enum: [...NPC_EMOTIONS] },
-          ttsTags: s(),
-          tokens: {
-            type: "array",
-            minItems: 1,
-            maxItems: ON_DEVICE_MAX_TOKENS_PER_LINE,
-            items: obj({ surface: s(), lemma: s(), reading: s(), romanized: s(), gloss: s(), pos: { type: "string", enum: [...POS_TAGS] } }, ["surface", "gloss"]),
+export function npcTurnJsonSchema({ readings }: { readings: boolean }): AiJsonSchema {
+  const reading = (): Record<string, AiJsonSchema> => (readings ? { reading: s() } : {});
+  return obj(
+    {
+      lines: {
+        type: "array",
+        minItems: 1,
+        maxItems: NPC_TURN_MAX_LINES,
+        items: obj(
+          {
+            text: s(),
+            ...reading(),
+            translation: s(),
+            emotion: { type: "string", enum: [...NPC_EMOTIONS] },
+            tokens: {
+              type: "array",
+              minItems: 1,
+              maxItems: ON_DEVICE_MAX_TOKENS_PER_LINE,
+              items: obj(
+                {
+                  surface: s(),
+                  lemma: s(),
+                  ...(readings ? { reading: s(), romanized: s() } : {}),
+                  // Before the gloss, so the part of speech has its own place.
+                  pos: { type: "string", enum: [...POS_TAGS] },
+                  gloss: { type: "string", description: ON_DEVICE_GLOSS_DESCRIPTION },
+                },
+                ["surface", "gloss"],
+              ),
+            },
           },
-        },
-        ["text", "translation", "tokens"],
-      ),
+          ["text", "translation", "tokens"],
+        ),
+      },
+      suggestedReplies: {
+        type: "array",
+        description: "What the player could say back to the NPC next, in the player's voice (never the NPC's)",
+        maxItems: NPC_TURN_MAX_SUGGESTIONS,
+        items: obj({ text: s(), ...reading(), translation: s() }, ["text", "translation"]),
+      },
+      correction: obj({ original: s(), better: s(), note: s() }, []),
+      teach: obj({ phrase: s(), ...reading(), meaning: s() }, ["phrase"]),
+      actions: {
+        type: "array",
+        maxItems: MAX_ACTIONS_PER_TURN,
+        items: obj({ type: s(), itemId: s(), qty: i(), price: i(), questId: s(), recipeId: s(), pct: i(), delta: i() }, ["type"]),
+      },
     },
-    suggestedReplies: {
-      type: "array",
-      description: "What the player could say back to the NPC next, in the player's voice (never the NPC's)",
-      maxItems: NPC_TURN_MAX_SUGGESTIONS,
-      items: obj({ text: s(), reading: s(), translation: s() }, ["text", "translation"]),
-    },
-    correction: obj({ original: s(), better: s(), note: s() }, []),
-    teach: obj({ phrase: s(), reading: s(), meaning: s() }, ["phrase"]),
-    actions: {
-      type: "array",
-      maxItems: MAX_ACTIONS_PER_TURN,
-      items: obj({ type: s(), itemId: s(), qty: i(), price: i(), questId: s(), recipeId: s(), pct: i(), delta: i() }, ["type"]),
-    },
-  },
-  ["lines", "suggestedReplies", "actions"],
-);
+    ["lines", "suggestedReplies", "actions"],
+  );
+}
+
+/** The full on-device schema (non-Latin scripts). */
+export const NPC_TURN_JSON_SCHEMA: AiJsonSchema = npcTurnJsonSchema({ readings: true });
 
 /** The conversation so far as plain text, after the system prompt (the template's `{{history}}`). */
 export function onDeviceHistory(history: NpcTurnRequest["history"], npcName: string): string {
@@ -92,7 +123,7 @@ export function buildOnDeviceNpcTurnPrompt(templateSource: string, request: Pick
     .replace(/^\[(system|user)\]\s*$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
-  return `${system}\n\n# The player's new message\n${request.message}\n\nAnswer as ${npcName} with ONLY the JSON object. ${ON_DEVICE_COMPACT_JSON}`;
+  return `${system}\n\n# The player's new message\n${request.message}\n\n${ON_DEVICE_TURN_RULES}\n\nAnswer as ${npcName} with ONLY the JSON object. ${ON_DEVICE_COMPACT_JSON}`;
 }
 
 /**
@@ -100,3 +131,17 @@ export function buildOnDeviceNpcTurnPrompt(templateSource: string, request: Pick
  * indentation, which counts towards `NPC_TURN_MAX_OUTPUT_CHARS` and makes the turn slower.
  */
 export const ON_DEVICE_COMPACT_JSON = "Write it as compact JSON on a single line, with no indentation or line breaks.";
+
+/**
+ * Reminders right before the answer, for what Gemini Nano got wrong in a 20-turn test in Chrome:
+ * an `offer` on almost every turn ("yes", "haha", small talk), corrections of its own lines or of
+ * earlier turns, and lines that echoed the player or repeated its previous line word for word.
+ * This wording measured best of those tried (an A/B run in Chrome): no invalid answers, the real
+ * mistake corrected, shorter answers. Naming `offer` in a "never" rule made Nano offer more.
+ */
+export const ON_DEVICE_TURN_RULES = [
+  "# For this answer",
+  "- Answer the player's new message with new words. Do not repeat the player's words or a line you already said.",
+  "- If the player's new message has a grammar mistake, model the right form in your line and add `correction` for it. If it has none, leave `correction` out; never correct your own lines.",
+  "- `actions` is usually []. Propose a sale only when the player's new message asks to buy something or asks for a price.",
+].join("\n");

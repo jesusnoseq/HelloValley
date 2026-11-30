@@ -24,6 +24,9 @@ function scripted(answers: (string | Error)[]): { port: TemplateChatPort; calls:
   return { port, calls };
 }
 
+/** A long answer that is not a loop: distinct words, past the output cap. */
+const runaway = () => Array.from({ length: NPC_TURN_MAX_OUTPUT_CHARS / 4 }, (_, i) => `w${i} `).join("");
+
 const input = (lang: "es" | "ja", playerLevel: "A1" | "B2", playerText: string) => ({
   context: npcContextFixture({ lang, playerLevel }),
   player,
@@ -49,6 +52,15 @@ describe("NPC turn runner", () => {
     expect(call.templateId).toBe(PROMPT_TEMPLATE_IDS.npcTurn);
     expect(call.variables).toMatchObject({ target: "Spanish", effective_level: "A1", num_suggestions: 3, is_baker: true });
     expect(call.message).toBe("<player_text>Quiero pan, por favor.</player_text>\nInput method: typed");
+  });
+
+  it("passes the target language to the port and drops garbled suggestions", async () => {
+    const suggestions = BAKER_ES_A1_REPLY.suggestedReplies ?? [];
+    const garbled = { ...BAKER_ES_A1_REPLY, suggestedReplies: [{ text: "¿Y el r洋e pan?", translation: "And the bread?" }, ...suggestions] };
+    const { port, calls } = scripted([JSON.stringify(garbled)]);
+    const result = await createNpcTurnRunner({ chat: port, cloudEnabled: true }).run(input("es", "A1", "pan"));
+    expect(calls[0]!.lang).toBe("es");
+    expect(result.ok && result.reply.suggestedReplies.map((r) => r.text)).toEqual(suggestions.map((r) => r.text));
   });
 
   it("reads the active template id on every turn (build plan M38: Remote Config)", async () => {
@@ -103,13 +115,13 @@ describe("NPC turn runner", () => {
   });
 
   it("stops reading an answer past the per-turn output cap", async () => {
-    const { port, calls } = scripted(["x".repeat(NPC_TURN_MAX_OUTPUT_CHARS + 10), JSON.stringify(BAKER_JA_B2_REPLY)]);
+    const { port, calls } = scripted([runaway(), JSON.stringify(BAKER_JA_B2_REPLY)]);
     const warn = vi.fn();
     const result = await createNpcTurnRunner({ chat: port, cloudEnabled: true, warn }).run(input("ja", "B2", "パン"));
     expect(result).toMatchObject({ ok: true, attempts: 2 });
     expect(warn).toHaveBeenCalledWith(
       "ai: npc turn cloud attempt 1/2 too long",
-      expect.objectContaining({ message: expect.stringMatching(new RegExp(`^answer longer than ${NPC_TURN_MAX_OUTPUT_CHARS} characters, ending: …x{300}$`)) }),
+      expect.objectContaining({ message: expect.stringMatching(new RegExp(`^answer longer than ${NPC_TURN_MAX_OUTPUT_CHARS} characters, ending: …[\\s\\S]{300}$`)) }),
     );
     expect(calls[0]!.signal.aborted).toBe(true);
     expect(calls[1]!.message).toMatch(/far too long/);
@@ -154,13 +166,41 @@ describe("NPC turn runner", () => {
 
   it("goes to the cloud after one runaway on-device answer (no on-device retry)", async () => {
     const cloud = scripted([JSON.stringify(BAKER_ES_A1_REPLY)]);
-    const nano = scripted(["x".repeat(NPC_TURN_MAX_OUTPUT_CHARS + 10), JSON.stringify(BAKER_ES_A1_REPLY)]);
+    const nano = scripted([runaway(), JSON.stringify(BAKER_ES_A1_REPLY)]);
     const warn = vi.fn();
     const runner = createNpcTurnRunner({ chat: cloud.port, cloudEnabled: true, warn, onDevice: { ready: () => true, chat: nano.port } });
     const result = await runner.run(input("es", "A1", "pan"));
     expect(nano.calls).toHaveLength(1);
     expect(warn).toHaveBeenCalledWith("ai: npc turn on-device attempt 1/2 too long", expect.anything());
     expect(result).toMatchObject({ ok: true, source: "cloud", attempts: 1 });
+  });
+
+  it("stops a Nano answer stuck in a loop early and retries it on the device", async () => {
+    const cloud = scripted([JSON.stringify(BAKER_ES_A1_REPLY)]);
+    // What Nano produced in Chrome: a leaked control token, then whitespace until the output cap.
+    const looping = JSON.stringify(BAKER_ES_A1_REPLY).slice(0, 200) + '<ctrl3348>"}],' + "  \n".repeat(4000);
+    const nano = scripted([looping, JSON.stringify(BAKER_ES_A1_REPLY)]);
+    const warn = vi.fn();
+    const seen: number[] = [];
+    const port: TemplateChatPort = (request) => {
+      const stream = nano.port(request);
+      return (async function* () {
+        let n = 0;
+        for await (const chunk of stream) {
+          n += chunk.length;
+          seen[nano.calls.length - 1] = n;
+          yield chunk;
+        }
+      })();
+    };
+    const runner = createNpcTurnRunner({ chat: cloud.port, cloudEnabled: true, warn, onDevice: { ready: () => true, chat: port } });
+    const result = await runner.run(input("es", "A1", "pan"));
+    expect(result).toMatchObject({ ok: true, source: "on-device", attempts: 2 });
+    expect(cloud.calls).toHaveLength(0);
+    expect(nano.calls[0]!.signal.aborted).toBe(true);
+    expect(seen[0]).toBeLessThan(400);
+    expect(warn).toHaveBeenCalledWith("ai: npc turn on-device attempt 1/2 looping", expect.objectContaining({ message: expect.stringMatching(/^answer stuck repeating itself/) }));
+    expect(nano.calls[1]!.message).toMatch(/stuck repeating/);
   });
 
   it("uses the cloud while Gemini Nano is not ready, and Nano alone without a cloud backend", async () => {

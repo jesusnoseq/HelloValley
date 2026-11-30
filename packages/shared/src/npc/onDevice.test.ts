@@ -2,7 +2,16 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildNpcTurnRequest } from "./prompt";
 import { npcContextFixture } from "./fixtures";
-import { buildOnDeviceNpcTurnPrompt, NPC_TURN_JSON_SCHEMA, ON_DEVICE_COMPACT_JSON, ON_DEVICE_MAX_TOKENS_PER_LINE } from "./onDevice";
+import {
+  buildOnDeviceNpcTurnPrompt,
+  needsReadings,
+  NPC_TURN_JSON_SCHEMA,
+  npcTurnJsonSchema,
+  ON_DEVICE_COMPACT_JSON,
+  ON_DEVICE_GLOSS_DESCRIPTION,
+  ON_DEVICE_MAX_TOKENS_PER_LINE,
+  ON_DEVICE_TURN_RULES,
+} from "./onDevice";
 import { splitDotprompt } from "../ai/dotprompt";
 import type { AiJsonSchema } from "../ai/schemas";
 import { POS_TAGS, TOKEN_LIMITS } from "../language/tokens";
@@ -77,5 +86,39 @@ describe("on-device NPC turn prompt", () => {
     for (const field of Object.keys(NPC_TURN_JSON_SCHEMA.properties!)) expect(frontmatter).toMatch(new RegExp(String.raw`^ {4}${field}\??(\(object\))?:`, "m"));
     const line = NPC_TURN_JSON_SCHEMA.properties!.lines!.items!;
     expect(line.required).toEqual(["text", "translation", "tokens"]);
+  });
+
+  it("ends with the turn rules, after the player's message and before the JSON request", () => {
+    const request = buildNpcTurnRequest(npcContextFixture({ lang: "es", playerLevel: "A1" }), player, [], "sí", "typed");
+    const prompt = buildOnDeviceNpcTurnPrompt(source, request);
+    expect(prompt.indexOf(ON_DEVICE_TURN_RULES)).toBeGreaterThan(prompt.indexOf("<player_text>sí</player_text>"));
+    expect(prompt.indexOf(ON_DEVICE_TURN_RULES)).toBeLessThan(prompt.indexOf("with ONLY the JSON object"));
+    expect(ON_DEVICE_TURN_RULES).toMatch(/`actions` is usually \[\]/);
+    expect(ON_DEVICE_TURN_RULES).toMatch(/grammar mistake, model the right form in your line and add `correction`/);
+  });
+
+  it("leaves readings and TTS tags out of the constraint for Latin-script languages", () => {
+    expect(needsReadings("es")).toBe(false);
+    expect(needsReadings("en")).toBe(false);
+    expect(needsReadings("ja")).toBe(true);
+    expect(needsReadings("ko")).toBe(true);
+    const latin = JSON.stringify(npcTurnJsonSchema({ readings: false }));
+    expect(latin).not.toMatch(/"reading"|"romanized"|"ttsTags"/);
+    const full = npcTurnJsonSchema({ readings: true });
+    expect(full).toEqual(NPC_TURN_JSON_SCHEMA);
+    const line = full.properties!.lines!.items!.properties!;
+    expect(Object.keys(line)).toEqual(["text", "reading", "translation", "emotion", "tokens"]);
+    expect(Object.keys(line.tokens!.items!.properties!)).toEqual(["surface", "lemma", "reading", "romanized", "pos", "gloss"]);
+    expect(full.properties!.suggestedReplies!.items!.properties!.reading).toBeDefined();
+    expect(full.properties!.teach!.properties!.reading).toBeDefined();
+    // The part of speech comes before the gloss, and the gloss says it is a meaning.
+    expect(line.tokens!.items!.properties!.gloss!.description).toBe(ON_DEVICE_GLOSS_DESCRIPTION);
+    // A Latin-script answer under the light schema still parses.
+    const reply = {
+      lines: [{ text: "¡Hola!", translation: "Hi!", emotion: "happy", tokens: [{ surface: "Hola", lemma: "hola", pos: "interj", gloss: "hi" }, { surface: "!", gloss: "" }] }],
+      suggestedReplies: [{ text: "Quiero pan", translation: "I want bread" }],
+      actions: [],
+    };
+    expect(parseNpcTurnReply(JSON.stringify(reply)).ok).toBe(true);
   });
 });

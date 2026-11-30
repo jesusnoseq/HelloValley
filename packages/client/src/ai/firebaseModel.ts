@@ -11,7 +11,7 @@ import {
   ResponseModality,
   type TemplateGenerativeModel,
 } from "firebase/ai";
-import { buildOnDeviceNpcTurnPrompt, MODEL_IDS, NPC_TURN_JSON_SCHEMA, ROUTING_TABLE, TASK_SCHEMAS } from "@hellovalley/shared";
+import { buildOnDeviceNpcTurnPrompt, MODEL_IDS, needsReadings, npcTurnJsonSchema, ROUTING_TABLE, TASK_SCHEMAS } from "@hellovalley/shared";
 import type { ModelPort, ModelRequest } from "./hybrid";
 import { base64ToBytes } from "./pcm";
 import type { TemplateChatPort, TemplateGeneratePort } from "./templates";
@@ -58,15 +58,24 @@ export function createFirebaseTemplatePorts(getAi: () => AI): { chat: TemplateCh
  * under the template's output schema as the response constraint. Throws when Nano is not ready.
  */
 export function createOnDeviceNpcChatPort(getAi: () => AI, templateSource: string): TemplateChatPort {
-  let model: GenerativeModel | null = null;
-  const nano = () =>
-    (model ??= getGenerativeModel(getAi(), {
-      mode: InferenceMode.ONLY_ON_DEVICE,
-      onDeviceParams: { promptOptions: { responseConstraint: NPC_TURN_JSON_SCHEMA } },
-    }));
+  // One model per constraint (the on-device params are fixed for a model's lifetime): Latin-script
+  // targets get the lighter schema without readings, a shorter and faster answer.
+  const models = new Map<boolean, GenerativeModel>();
+  const nano = (readings: boolean) => {
+    let model = models.get(readings);
+    if (!model) {
+      model = getGenerativeModel(getAi(), {
+        mode: InferenceMode.ONLY_ON_DEVICE,
+        onDeviceParams: { promptOptions: { responseConstraint: npcTurnJsonSchema({ readings }) } },
+      });
+      models.set(readings, model);
+    }
+    return model;
+  };
   return async function* (request) {
     const prompt = buildOnDeviceNpcTurnPrompt(templateSource, request);
-    const result = await nano().generateContentStream(prompt, { signal: request.signal });
+    const readings = request.lang === undefined || needsReadings(request.lang);
+    const result = await nano(readings).generateContentStream(prompt, { signal: request.signal });
     for await (const chunk of result.stream) {
       const text = chunk.text();
       if (text) yield text;

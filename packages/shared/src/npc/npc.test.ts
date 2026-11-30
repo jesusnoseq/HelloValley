@@ -18,6 +18,11 @@ import {
   extractJsonObject,
   fillOpenerName,
   friendshipBand,
+  isRunawayRepetition,
+  RUNAWAY_REPEAT_CHARS,
+  stripControlTokens,
+  dropGarbledSuggestions,
+  dropStrayCorrection,
   HEARTS_PER_FRIENDSHIP_POINT,
   itemCounts,
   maxWordsPerLine,
@@ -210,6 +215,66 @@ describe("NPC turn reply parsing", () => {
     expect(streamedLineTexts(full.slice(0, cut))).toEqual(["焼きたてのパンがあるわよ。一つどう？"]);
     const withSuggestion = JSON.stringify(BAKER_ES_A1_REPLY);
     expect(streamedLineTexts(withSuggestion)).toEqual(["¡Sí, cariño! Pan, cinco monedas."]);
+  });
+
+  it("drops Gemini Nano control tokens that leaked into strings", () => {
+    const leaked = JSON.stringify(BAKER_ES_A1_REPLY).replace('"translation":"Yes, dear!', '"translation":"Yes, dear!<ctrl3348>');
+    expect(leaked).toMatch(/<ctrl3348>/);
+    const r = parseNpcTurnReply(leaked);
+    expect(r.ok && r.reply.lines[0]!.translation).not.toMatch(/ctrl/);
+    expect(stripControlTokens("Sí, por favor.<ctrl3348>")).toBe("Sí, por favor.");
+    expect(streamedLineTexts('{"lines":[{"text":"Hola<ctrl12>"')).toEqual(["Hola"]);
+  });
+
+  it("drops suggested replies garbled with another script, only for Latin-script targets", () => {
+    const r = parseNpcTurnReply(JSON.stringify(BAKER_ES_A1_REPLY));
+    if (!r.ok) throw new Error(r.error);
+    const garbled = { ...r.reply, suggestedReplies: [{ text: "¿Y el r洋e pan?", translation: "And the bread?" }, ...r.reply.suggestedReplies] };
+    expect(dropGarbledSuggestions(garbled, true).suggestedReplies).toEqual(r.reply.suggestedReplies);
+    expect(dropGarbledSuggestions(r.reply, true)).toBe(r.reply);
+    // Japanese suggestions are Han and kana by design.
+    expect(dropGarbledSuggestions(garbled, false)).toBe(garbled);
+  });
+
+  it("keeps only corrections of the player's new message", () => {
+    const r = parseNpcTurnReply(JSON.stringify(BAKER_ES_A1_REPLY));
+    if (!r.ok) throw new Error(r.error);
+    const withCorrection = (original: string | undefined, better: string) => ({ ...r.reply, correction: { original, better, note: "tener: yo tengo" } });
+    // A real one, matched without case or punctuation.
+    const real = withCorrection("yo tiene", "yo tengo");
+    expect(dropStrayCorrection(real, "Yo tiene mucha hambre hoy.")).toBe(real);
+    // A no-op (seen from Gemini Nano: "es buena → es buena").
+    expect(dropStrayCorrection(withCorrection("es buena", "Es buena."), "La tarta es buena").correction).toBeUndefined();
+    // Not in what the player just said (its own line, or an earlier turn).
+    expect(dropStrayCorrection(withCorrection("El pan cuesta", "El pan cuesta cinco monedas"), "sí").correction).toBeUndefined();
+    // Only whole words count.
+    expect(dropStrayCorrection(withCorrection("tien", "tiene"), "Yo tiene hambre").correction).toBeUndefined();
+    // Without an original there is nothing to check.
+    const bare = withCorrection(undefined, "yo tengo");
+    expect(dropStrayCorrection(bare, "sí")).toBe(bare);
+    expect(dropStrayCorrection(r.reply, "sí")).toBe(r.reply);
+  });
+
+  it("spots an answer stuck in a decoding loop (the three loops Nano produced in Chrome)", () => {
+    const start = JSON.stringify(BAKER_ES_A1_REPLY).slice(0, 300);
+    const key = start + "}],";
+    expect(isRunawayRepetition(key + "  \n".repeat(40))).toBe(true);
+    expect(isRunawayRepetition(start + '"Yes, please.<ctrl3348>' + "0".repeat(RUNAWAY_REPEAT_CHARS))).toBe(true);
+    expect(isRunawayRepetition(start + '"But, I need money.' + "<ctrl3348>0x00000100".repeat(6) + "<ctrl3")).toBe(true);
+    expect(isRunawayRepetition(start + '"Good morning. ' + "하나는 뭐야? ".repeat(14))).toBe(true);
+    expect(isRunawayRepetition(start + '"Yes, please. ' + '적당한 수준의 연결된 문장과 \\"y/pero/porque\\"를 사용하는 짧은 문장. '.repeat(3))).toBe(true);
+    // Whitespace that is not exactly periodic.
+    expect(isRunawayRepetition(key + "  \n".repeat(10) + "    \n".repeat(4) + "  \n".repeat(8))).toBe(true);
+    // Two identical suggestions in a row are not a loop.
+    const suggestion = '{"text":"Sí, por favor.","translation":"Yes, please."},';
+    expect(isRunawayRepetition(start + suggestion.repeat(2))).toBe(false);
+    // Real answers, a short run of newlines, and a laugh are not loops.
+    expect(isRunawayRepetition(JSON.stringify(BAKER_ES_A1_REPLY))).toBe(false);
+    expect(isRunawayRepetition(JSON.stringify(BAKER_JA_B2_REPLY, null, 2))).toBe(false);
+    expect(isRunawayRepetition(key + "\n".repeat(8))).toBe(false);
+    expect(isRunawayRepetition(start + "¡jajajaja")).toBe(false);
+    expect(isRunawayRepetition(start + " ".repeat(63))).toBe(false);
+    expect(isRunawayRepetition(start + "0".repeat(RUNAWAY_REPEAT_CHARS - 1))).toBe(false);
   });
 });
 

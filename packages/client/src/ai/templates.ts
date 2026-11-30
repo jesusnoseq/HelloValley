@@ -15,6 +15,10 @@ import {
   streamedLineTexts,
   type TemplateVariables,
   estimateTokens,
+  isRunawayRepetition,
+  dropGarbledSuggestions,
+  dropStrayCorrection,
+  needsReadings,
 } from "@hellovalley/shared";
 import type { AiBudget } from "./budget";
 import type { InferenceSourceName } from "./hybrid";
@@ -42,6 +46,8 @@ export interface TemplateChatRequest {
   history: HistoryContent[];
   message: string;
   signal: AbortSignal;
+  /** The target language (the on-device port leaves readings out of its constraint for Latin scripts). */
+  lang?: string;
 }
 
 /** Streams the answer's text chunks. Throws on a failed call. */
@@ -111,8 +117,13 @@ export interface NpcTurnRunner {
 const TOO_LONG_TAIL_CHARS = 300;
 
 class TooLongError extends Error {
-  constructor(text: string) {
-    super(`answer longer than ${NPC_TURN_MAX_OUTPUT_CHARS} characters, ending: …${text.slice(-TOO_LONG_TAIL_CHARS)}`);
+  /** `looping`: stopped early because the answer was repeating itself (`isRunawayRepetition`). */
+  constructor(
+    text: string,
+    readonly looping = false,
+  ) {
+    const tail = text.slice(-TOO_LONG_TAIL_CHARS);
+    super(looping ? `answer stuck repeating itself after ${text.length} characters, ending: …${tail}` : `answer longer than ${NPC_TURN_MAX_OUTPUT_CHARS} characters, ending: …${tail}`);
   }
 }
 
@@ -145,6 +156,8 @@ export function createNpcTurnRunner(deps: NpcTurnDeps): NpcTurnRunner {
       text += chunk;
       // The per-turn output cap: stop reading (and paying for nothing) past it.
       if (text.length > NPC_TURN_MAX_OUTPUT_CHARS) throw new TooLongError(text);
+      // A decoding loop would only stop at the cap, minutes later on Gemini Nano.
+      if (isRunawayRepetition(text)) throw new TooLongError(text, true);
       if (onText) {
         const lines = streamedLineTexts(text);
         if (lines.length > shown) {
@@ -168,10 +181,13 @@ export function createNpcTurnRunner(deps: NpcTurnDeps): NpcTurnRunner {
       const controller = new AbortController();
       const message = n === 1 ? base.message : base.message + repairNote(lastError);
       try {
-        const text = await attempt(chat, { templateId, variables: base.variables, history: base.history, message, signal: controller.signal }, input.onText);
+        const text = await attempt(chat, { templateId, variables: base.variables, history: base.history, message, signal: controller.signal, lang: input.context.lang }, input.onText);
         if (cloud) deps.budget?.charge("tokens", base.tokens + estimateTokens(text));
         const parsed = parseNpcTurnReply(text);
-        if (parsed.ok) return { ok: true, reply: parsed.reply, attempts: n };
+        if (parsed.ok) {
+          const reply = dropStrayCorrection(dropGarbledSuggestions(parsed.reply, !needsReadings(input.context.lang)), input.playerText);
+          return { ok: true, reply, attempts: n };
+        }
         // Every rejected attempt is logged, including one a retry then fixes (the length helps
         // spot an answer the model's output cap cut off mid-JSON).
         warn(`ai: npc turn ${source} attempt ${n}/${NPC_TURN_ATTEMPTS} invalid (${text.length} chars)`, parsed.error);
@@ -185,12 +201,13 @@ export function createNpcTurnRunner(deps: NpcTurnDeps): NpcTurnRunner {
         // request, and "say that again" would blame the player.
         if (isRateLimited(error)) return { ok: false, rateLimited: true, error };
         const tooLong = error instanceof TooLongError;
-        warn(`ai: npc turn ${source} attempt ${n}/${NPC_TURN_ATTEMPTS} ${tooLong ? "too long" : "failed"}`, error);
-        lastError = tooLong ? "it was far too long; keep lines short" : "the call failed";
+        const looping = tooLong && error.looping;
+        warn(`ai: npc turn ${source} attempt ${n}/${NPC_TURN_ATTEMPTS} ${looping ? "looping" : tooLong ? "too long" : "failed"}`, error);
+        lastError = looping ? "it got stuck repeating the same characters; write compact JSON and close every string" : tooLong ? "it was far too long; keep lines short" : "the call failed";
         lastCause = error;
-        // A runaway on-device answer loops again on the retry and costs another long generation:
-        // go to the cloud instead.
-        if (tooLong && !cloud) break;
+        // An on-device answer that ran to the cap tends to do so again and costs another long
+        // generation: go to the cloud instead. A loop caught early is cheap to retry on the device.
+        if (tooLong && !looping && !cloud) break;
       }
     }
     return { ok: false, rateLimited: false, error: lastCause };
