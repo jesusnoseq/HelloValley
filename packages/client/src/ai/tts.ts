@@ -17,7 +17,7 @@ import type { VoicePackReader } from "./voicePack";
  * 3. the player's own IndexedDB (`hv-tts-{uid}`);
  * 4. otherwise one TTS call; the clip goes to memory and IndexedDB, never to a shared cache;
  * 5. when step 4 cannot run or fails (a used-up TTS budget, build plan M36; no cloud backend; a
- *    failed call), the on-device voice (Kokoro through MediaPipe, `localTts/`) once its model is
+ *    failed call, after which step 4 is not tried again this session), the on-device voice (Kokoro through MediaPipe, `localTts/`) once its model is
  *    downloaded. A local clip is kept in memory and IndexedDB under its own key, so it is made
  *    only once, while the Gemini voice (checked first) still takes over when the budget allows.
  *
@@ -97,6 +97,8 @@ export const TTS_IDB_MAX_CLIPS = 200;
 export function createTts(deps: TtsDeps): TtsSpeaker {
   const memory = createLru<TtsClip>(deps.memoryMax ?? TTS_MEMORY_MAX_CLIPS);
   const inFlight = new Map<string, Promise<TtsResult>>();
+  /** Set when a cloud TTS call throws (a FirebaseError, quota, a rejected model); lasts the session. */
+  let cloudFailed = false;
   const log = deps.log ?? ((m: string) => console.debug(m));
   const warn = deps.warn ?? ((m: string, e: unknown) => console.warn(m, e));
 
@@ -158,6 +160,8 @@ export function createTts(deps: TtsDeps): TtsSpeaker {
       }
     }
     if (!deps.cloudEnabled) return speakLocally(line, { ok: false, reason: "unavailable" });
+    // The cloud call already failed this session: do not pay for another doomed request per line.
+    if (cloudFailed) return speakLocally(line, { ok: false, reason: "failed" });
     if (deps.budget && !deps.budget.allow("tts", estimateTtsSeconds(request.transcript))) return speakLocally(line, { ok: false, reason: "unavailable" });
     try {
       const answer = await deps.port(request);
@@ -172,7 +176,8 @@ export function createTts(deps: TtsDeps): TtsSpeaker {
       await deps.persistent?.set(hash, clip);
       return served(clip, "generated", hash);
     } catch (error) {
-      warn("tts: generation failed", error);
+      warn("tts: generation failed; skipping cloud TTS for the rest of the session", error);
+      cloudFailed = true;
       return speakLocally(line, { ok: false, reason: "failed" });
     }
   };

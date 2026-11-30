@@ -172,11 +172,32 @@ describe("fallbacks", () => {
   });
 
   it("does not cache failures", async () => {
-    const port = vi.fn().mockRejectedValueOnce(new Error("quota")).mockResolvedValue({ mime: "audio/pcm", data: pcm() });
+    const port = vi.fn().mockRejectedValue(new Error("quota"));
     const { tts, persistent } = make({ port });
     expect(await tts.clip(line())).toEqual({ ok: false, reason: "failed" });
     expect(persistent.data.size).toBe(0);
-    expect(await tts.clip(line())).toMatchObject({ ok: true, source: "generated" });
+  });
+
+  it("stops calling the cloud for the rest of the session after a failed call", async () => {
+    const port = vi.fn().mockRejectedValueOnce(new Error("FirebaseError: 400")).mockResolvedValue({ mime: "audio/pcm", data: pcm() });
+    const warn = vi.fn();
+    const { tts } = make({ port, warn });
+    expect(await tts.clip(line())).toEqual({ ok: false, reason: "failed" });
+    expect(await tts.clip(line({ text: "Otra frase." }))).toEqual({ ok: false, reason: "failed" });
+    expect(port).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    // A new session (a new speaker) tries the cloud again.
+    const next = make({ port });
+    expect(await next.tts.clip(line())).toMatchObject({ ok: true, source: "generated" });
+  });
+
+  it("uses the on-device voice for later lines once the cloud call has failed", async () => {
+    const port = vi.fn().mockRejectedValue(new Error("400"));
+    const local = vi.fn(async () => ({ samples: new Float32Array(6000).fill(0.2), sampleRateHz: 24_000 }));
+    const { tts } = make({ port, local });
+    expect(await tts.clip(line())).toMatchObject({ source: "local" });
+    expect(await tts.clip(line({ text: "Otra frase." }))).toMatchObject({ source: "local" });
+    expect(port).toHaveBeenCalledTimes(1);
   });
 
   it("rejects unusable audio", async () => {
