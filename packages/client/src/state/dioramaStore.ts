@@ -34,6 +34,11 @@ export interface DioramaState {
    */
   weather: Weather;
   weatherAuto: boolean;
+  /**
+   * The rare sakura fubuki of the Japanese town (shared/world/sakuraFubuki.ts): "auto" follows
+   * the shared schedule; dev pages force it "on" or "off".
+   */
+  sakuraFubuki: SakuraFubukiMode;
   rotate: (direction: -1 | 1) => void;
   zoom: (direction: number) => void;
   setWorldTime: (t: number) => void;
@@ -42,7 +47,11 @@ export interface DioramaState {
   setStyle: (style: StyleId) => void;
   /** Pin a weather (turns the schedule off); null goes back to the schedule. */
   setWeather: (weather: Weather | null) => void;
+  setSakuraFubuki: (mode: SakuraFubukiMode) => void;
 }
+
+export const SAKURA_FUBUKI_MODES = ["auto", "on", "off"] as const;
+export type SakuraFubukiMode = (typeof SAKURA_FUBUKI_MODES)[number];
 
 /** Sunny late morning: a pleasant first impression before the server clock arrives. */
 export const INITIAL_WORLD_TIME = 0.2;
@@ -57,6 +66,7 @@ export function createDioramaStore(initial: Partial<Pick<DioramaState, "worldTim
     style: "european",
     weather: "sun",
     weatherAuto: true,
+    sakuraFubuki: "auto",
     rotate: (direction) => set((s) => ({ cameraStep: s.cameraStep + direction })),
     zoom: (direction) => set((s) => ({ zoomLevel: stepZoomLevel(s.zoomLevel, direction) })),
     setWorldTime: (t) => set({ worldTime: wrapWorldTime(t) }),
@@ -64,6 +74,7 @@ export function createDioramaStore(initial: Partial<Pick<DioramaState, "worldTim
     setEffects: (on) => set({ effects: on }),
     setStyle: (style) => set({ style }),
     setWeather: (weather) => set(weather === null ? { weatherAuto: true } : { weather, weatherAuto: false }),
+    setSakuraFubuki: (mode) => set({ sakuraFubuki: mode }),
   }));
 }
 

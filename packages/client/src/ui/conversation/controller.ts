@@ -24,7 +24,7 @@ import { type InputHelpers, loadInputHelpers, loadNpcAi } from "../../ai/client"
 import { type NpcAi, NpcConversation, NpcRefusedError, type NpcRoom } from "../../net/npcConversation";
 import { liveNpcLocator, townSession } from "../../net/townSession";
 import { avatarStore } from "../../state/avatarStore";
-import { type Toast, toastStore } from "../../state/toastStore";
+import { type ToastInput, toastStore } from "../../state/toastStore";
 import {
   type Card,
   conversationStore,
@@ -63,7 +63,7 @@ export interface ConversationDeps {
   /** How long the pre-send check may take before the line goes out unchecked (ms). */
   checkTimeoutMs?: number;
   /** Shows a toast (defaults to the game's toast store). */
-  toast?: (toast: Omit<Toast, "id">) => void;
+  toast?: (toast: ToastInput) => void;
   /** Where the villagers are (build plan M31: the room's live positions; defaults to `liveNpcLocator`). */
   locate?: NpcLocator;
 }
@@ -427,7 +427,7 @@ export class ConversationController {
   private async remember(conversation: NpcConversation, telemetry: ConversationTelemetry): Promise<void> {
     const result = await conversation.remember(telemetry).catch(() => null);
     if (!result || result.levelChange === 0) return;
-    const toast = this.deps.toast ?? ((t: Omit<Toast, "id">) => void toastStore.push(t));
+    const toast = this.deps.toast ?? ((t: ToastInput) => void toastStore.push(t));
     toast({ kind: "level", npcId: result.npcId, direction: result.levelChange });
   }
 }

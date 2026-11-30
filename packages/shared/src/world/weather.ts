@@ -30,7 +30,7 @@ export const WEATHER_FADE_SECONDS = 20;
 export type WeatherWeights = Record<Weather, number>;
 
 /** Deterministic hash of an integer slot and seed to [0, 1). */
-function slotHash(slot: number, seed: number): number {
+export function slotHash(slot: number, seed: number): number {
   let h = (Math.imul(Math.floor(slot) | 0, 0x9e3779b1) ^ Math.imul((seed | 0) + 0x632be5ab, 0x85ebca77)) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
   h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0;

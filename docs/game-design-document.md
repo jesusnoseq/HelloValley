@@ -166,6 +166,7 @@ Each building has an interior scene: the camera cuts away the exterior walls and
 - Lighting follows a warm day/night gradient, and lamps and windows glow at night.
 - NPC schedules: each NPC has 4–6 schedule points per day (for example, the Baker opens at 6:00, eats lunch on the square at 12:00 and closes at 18:00).
 - There are no seasons in v1. The weather is cosmetic (sun, light rain, fog) and conversations reference it.
+- **Sakura fubuki** (Japanese town only): a rare cosmetic event. In about one sunny weather slot in twenty, a gust sweeps a storm of cherry petals through town for three minutes, and a toast announces it. The schedule is deterministic from the wall clock (`shared/world/sakuraFubuki.ts`), so the whole valley sees the same storm.
 
 ### 4.4 Multiplayer: one mixed world
 

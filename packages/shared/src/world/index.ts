@@ -6,6 +6,7 @@ export * from "./astar";
 export * from "./render";
 export * from "./dressing";
 export * from "./weather";
+export * from "./sakuraFubuki";
 export * from "./water";
 export * from "./vegetation";
 export * from "./movement";

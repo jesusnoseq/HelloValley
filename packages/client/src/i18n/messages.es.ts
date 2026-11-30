@@ -376,6 +376,7 @@ export const es: Catalog = {
   "toast.level.up": "¡Mejoras, según {name}! {emoji}",
   "toast.level.down": "{name} te hablará un poco más fácil por ahora. {emoji}",
   "toast.dismiss": "Cerrar",
+  "toast.fubuki": "🌸 ¡Sakura fubuki! Una ráfaga de pétalos de cerezo recorre el pueblo.",
   "labels.save": "Haz clic para oírla y guardarla en tu cuaderno",
   "labels.saved": "En tu cuaderno",
   "labels.play": "Escuchar la palabra",

@@ -3,7 +3,7 @@ import { ClientMessage, NPC_POSTS, NPC_WALK_AWAY_M, type NpcContextMessage, type
 import { npcContextFixture } from "../../../../shared/src/npc/fixtures";
 import type { InputHelpers } from "../../ai/client";
 import { createConversationStore } from "../../state/conversationStore";
-import type { Toast } from "../../state/toastStore";
+import type { ToastInput } from "../../state/toastStore";
 import { ConversationController, type ConversationDeps } from "./controller";
 import { fakeNpcAi, fakeNpcServer } from "./fakeNpc";
 
@@ -15,7 +15,7 @@ function make(
 ) {
   const ctx = { ...npcContextFixture({ lang: "es", playerLevel: o.level ?? "A1", ...(o.npcId ? { npcId: o.npcId } : {}) }), inventory: o.inventory ?? [] };
   const server = fakeNpcServer(ctx, { ...(o.refuse ? { refuse: "baker" as const } : {}), levelChange: o.levelChange ?? 0 });
-  const toasts: Omit<Toast, "id">[] = [];
+  const toasts: ToastInput[] = [];
   const ai = fakeNpcAi();
   const deps: ConversationDeps = {
     room: () => (o.room === false ? null : server.room),

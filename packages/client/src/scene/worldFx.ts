@@ -21,7 +21,9 @@ export const worldUniforms = {
 export const TIME_WRAP_SECONDS = 3600;
 
 /** The weather the scene shows right now (eased), written by WeatherDriver every frame. */
-export const weatherRuntime: { weights: WeatherWeights; look: WeatherLook } = {
+export const weatherRuntime: { weights: WeatherWeights; look: WeatherLook; fubuki: number } = {
   weights: pureWeather("sun"),
   look: { ...WEATHER_LOOKS.sun },
+  /** Sakura fubuki strength the scene shows, 0–1 (eased; 0 outside the Japanese town). */
+  fubuki: 0,
 };

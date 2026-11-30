@@ -4,11 +4,14 @@ import type { NpcId } from "@hellovalley/shared";
 
 /**
  * Short game notices (build plan M24): "The Baker thinks you're improving! 🥐" when the level
- * estimate moves the player's level ½ step (GDD §6.4). Plain state; `ui/toast/Toasts.tsx` shows
+ * estimate moves the player's level ½ step (GDD §6.4), and world events such as the rare sakura
+ * fubuki of the Japanese town (scene/SakuraPetals.tsx). Plain state; `ui/toast/Toasts.tsx` shows
  * and expires them.
  */
 
-export type Toast = { id: number; kind: "level"; npcId: NpcId; direction: 1 | -1 };
+/** A toast before it has an id. */
+export type ToastInput = { kind: "level"; npcId: NpcId; direction: 1 | -1 } | { kind: "fubuki" };
+export type Toast = ToastInput & { id: number };
 
 export interface ToastState {
   toasts: Toast[];
@@ -20,7 +23,7 @@ export const MAX_TOASTS = 3;
 export const TOAST_MS = 6000;
 
 export type ToastStore = StoreApi<ToastState> & {
-  push(toast: Omit<Toast, "id">): number;
+  push(toast: ToastInput): number;
   dismiss(id: number): void;
 };
 
@@ -28,7 +31,7 @@ export function createToastStore(): ToastStore {
   const store = createStore<ToastState>()(() => ({ toasts: [] }));
   let next = 1;
   return Object.assign(store, {
-    push(toast: Omit<Toast, "id">) {
+    push(toast: ToastInput) {
       const id = next++;
       store.setState((s) => ({ toasts: [...s.toasts, { ...toast, id }].slice(-MAX_TOASTS) }));
       return id;

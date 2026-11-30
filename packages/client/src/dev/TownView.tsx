@@ -23,7 +23,7 @@ import { DioramaView } from "../scene/DioramaView";
 import { AVAILABLE_STYLE_KITS } from "../scene/kitLoader";
 import { Town } from "../scene/Town";
 import { OVERVIEW_SHADOW_EXTENT, OVERVIEW_VIEW_HEIGHT, TOWN_SHADOW_EXTENT } from "../scene/townCamera";
-import { dioramaStore, useDiorama } from "../state/dioramaStore";
+import { dioramaStore, SAKURA_FUBUKI_MODES, type SakuraFubukiMode, useDiorama } from "../state/dioramaStore";
 import { PerfHud } from "../ui/PerfHud";
 
 const panel: CSSProperties = {
@@ -56,6 +56,8 @@ if (query.has("zoom")) dioramaStore.setState({ zoomLevel: Math.min(ZOOM_LEVELS.l
 if (query.has("step")) dioramaStore.setState({ cameraStep: Math.round(Number(query.get("step")) || 0) });
 const initialWeather = query.get("weather");
 if ((WEATHERS as readonly string[]).includes(initialWeather ?? "")) s.setWeather(initialWeather as Weather);
+const initialFubuki = query.get("fubuki");
+if ((SAKURA_FUBUKI_MODES as readonly string[]).includes(initialFubuki ?? "")) s.setSakuraFubuki(initialFubuki as SakuraFubukiMode);
 const places = townPlaces();
 const initialFocus = query.get("focus");
 // `?at=x,z` looks at any point (the valley's edges, say) instead of a named place.
@@ -129,14 +131,16 @@ const pathLength = (p: readonly Vec2[]) => p.slice(1).reduce((n, q, k) => n + Ma
  * Dev-only town page (`/dev/town`, build plan M11): the whole town in the active style with the
  * perf HUD, camera focus on any place (or the whole-town overview), the walkability grid overlay,
  * and click-to-path: a click on the ground runs A* from the spawn point. M12 adds a weather picker
- * (the shared schedule, or a pinned sun / rain / fog). Query parameters:
- * `?focus=overview|spawn|<place>&at=x,z&style=european&nav=1&t=0.2&speed=0&zoom=3&step=0&fx=0&weather=rain`.
+ * (the shared schedule, or a pinned sun / rain / fog), and a switch for the Japanese town's rare
+ * sakura fubuki (the schedule, or forced on / off). Query parameters:
+ * `?focus=overview|spawn|<place>&at=x,z&style=european&nav=1&t=0.2&speed=0&zoom=3&step=0&fx=0&weather=rain&fubuki=on`.
  */
 export function TownView() {
   const style = useDiorama((st) => st.style);
   const zoomLevel = useDiorama((st) => st.zoomLevel);
   const weather = useDiorama((st) => (st.weatherAuto ? "auto" : st.weather));
-  const { rotate, zoom, setStyle, setWeather } = dioramaStore.getState();
+  const fubuki = useDiorama((st) => st.sakuraFubuki);
+  const { rotate, zoom, setStyle, setWeather, setSakuraFubuki } = dioramaStore.getState();
   const [focus, setFocus] = useState<Focus>(startFocus);
   const [nav, setNav] = useState(query.get("nav") === "1");
   const [path, setPath] = useState<{ to: Vec2; points: Vec2[] | null } | null>(null);
@@ -197,6 +201,14 @@ export function TownView() {
                 {w}
               </option>
             ))}
+          </select>
+        </label>
+        <label>
+          sakura fubuki{" "}
+          <select value={fubuki} onChange={(e) => setSakuraFubuki(e.target.value as SakuraFubukiMode)}>
+            <option value="auto">schedule (world state)</option>
+            <option value="on">on (Japanese style only)</option>
+            <option value="off">off</option>
           </select>
         </label>
         <label>

@@ -24,8 +24,13 @@ function ToastItem({ toast, store }: { toast: Toast; store: ToastStore }) {
     const timer = setTimeout(() => store.dismiss(toast.id), TOAST_MS);
     return () => clearTimeout(timer);
   }, [store, toast.id]);
-  const name = t(`npc.name.${toast.npcId}` as MessageKey);
-  const text = t(toast.direction > 0 ? "toast.level.up" : "toast.level.down", { name, emoji: NPC_TOAST_EMOJI[toast.npcId] });
+  const text =
+    toast.kind === "fubuki"
+      ? t("toast.fubuki")
+      : t(toast.direction > 0 ? "toast.level.up" : "toast.level.down", {
+          name: t(`npc.name.${toast.npcId}` as MessageKey),
+          emoji: NPC_TOAST_EMOJI[toast.npcId],
+        });
   return (
     <li className="hv-toast">
       <span>{text}</span>

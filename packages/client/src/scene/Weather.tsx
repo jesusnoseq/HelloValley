@@ -1,12 +1,14 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Fog, LineSegments, type OrthographicCamera, ShaderMaterial, SRGBColorSpace, Vector3 } from "three";
-import { easeWeatherWeights, weatherAt, WORLD_WEATHER_SEED } from "@hellovalley/shared";
+import { easeWeatherWeights, sakuraFubukiAt, weatherAt, WORLD_WEATHER_SEED } from "@hellovalley/shared";
 import { townLive } from "../net/townSession";
 import { dioramaStore } from "../state/dioramaStore";
 import { worldStore } from "../state/worldStore";
 import { CAMERA_DISTANCE } from "./cameraMath";
 import { lightingAt } from "./dayNight";
+import { easeFubuki, fubukiTarget, fubukiWind } from "./sakuraFubukiLook";
+import { SakuraPetals } from "./SakuraPetals";
 import { fogRange, overcastColor, weatherLook, windVector } from "./weatherLook";
 import { TIME_WRAP_SECONDS, weatherRuntime, worldUniforms } from "./worldFx";
 
@@ -14,7 +16,8 @@ import { TIME_WRAP_SECONDS, weatherRuntime, worldUniforms } from "./worldFx";
  * Drives the cosmetic weather (build plan M12) once per frame: eases the weather weights towards
  * the world-state weather (the shared schedule, or the store's pinned weather), then updates the
  * scene fog, the shared shader uniforms (time, wind, rain, sky colour) and `weatherRuntime`, which
- * DayNightLights reads to dim and grey the light. The fog object stays on the scene for the whole
+ * DayNightLights reads to dim and grey the light. It also eases the strength of the rare sakura
+ * fubuki of the Japanese town (shared/world/sakuraFubuki.ts), whose gust boosts the wind. The fog object stays on the scene for the whole
  * session (cleared far away in sunshine) so toggling the weather never recompiles shaders.
  */
 export function WeatherDriver() {
@@ -37,11 +40,17 @@ export function WeatherDriver() {
   useFrame((_, dt) => {
     const store = dioramaStore.getState();
     // Online the TownRoom's broadcast weather wins; offline (dev pages) the same schedule runs locally.
-    const scheduled = () => townLive.serverWeather() ?? weatherAt(townLive.serverNow() ?? Date.now(), WORLD_WEATHER_SEED).weather;
+    const now = townLive.serverNow() ?? Date.now();
+    const scheduled = () => townLive.serverWeather() ?? weatherAt(now, WORLD_WEATHER_SEED).weather;
     const target = store.weatherAuto ? scheduled() : store.weather;
     // Start in the current weather rather than fading in from sunshine.
-    weatherRuntime.weights = easeWeatherWeights(weatherRuntime.weights, target, first.current ? 1e6 : dt);
+    const step = first.current ? 1e6 : dt;
+    weatherRuntime.weights = easeWeatherWeights(weatherRuntime.weights, target, step);
     first.current = false;
+    // Indoors the storm is out of sight (and must not shake the house plants).
+    const outdoors = worldStore.getState().space === "town";
+    const fubuki = outdoors ? fubukiTarget(store.sakuraFubuki, store.style, sakuraFubukiAt(now, WORLD_WEATHER_SEED), weatherRuntime.weights.sun) : 0;
+    weatherRuntime.fubuki = easeFubuki(weatherRuntime.fubuki, fubuki, step);
     const look = weatherLook(weatherRuntime.weights);
     weatherRuntime.look = look;
 
@@ -57,7 +66,7 @@ export function WeatherDriver() {
     }
 
     worldUniforms.uHvTime.value = (worldUniforms.uHvTime.value + Math.min(dt, 0.1)) % TIME_WRAP_SECONDS;
-    worldUniforms.uHvWind.value.set(...windVector(look));
+    worldUniforms.uHvWind.value.set(...windVector({ wind: fubukiWind(look.wind, weatherRuntime.fubuki) }));
     worldUniforms.uHvRain.value = look.ripples;
     sky.current.setRGB(...overcastColor(light.skyColor, look.overcast), SRGBColorSpace);
     worldUniforms.uHvSky.value.copy(sky.current);
@@ -197,12 +206,13 @@ export function RainStreaks() {
   return <lineSegments ref={ref} name="rain" geometry={resources.geometry} material={resources.material} frustumCulled={false} renderOrder={10} visible={false} />;
 }
 
-/** The weather driver and its rain, for any diorama scene. */
+/** The weather driver, its rain and the sakura fubuki petals, for any diorama scene. */
 export function Weather() {
   return (
     <>
       <WeatherDriver />
       <RainStreaks />
+      <SakuraPetals />
     </>
   );
 }

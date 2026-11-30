@@ -25,6 +25,13 @@ describe("Toasts", () => {
     expect(store.getState().toasts).toHaveLength(0);
   });
 
+  it("announces the sakura fubuki", () => {
+    const store = createToastStore();
+    render(<Toasts store={store} />);
+    act(() => void store.push({ kind: "fubuki" }));
+    expect(screen.getByRole("status").textContent).toContain("Sakura fubuki!");
+  });
+
   it("keeps at most a few", () => {
     const store = createToastStore();
     for (let i = 0; i < MAX_TOASTS + 2; i++) store.push({ kind: "level", npcId: "baker", direction: 1 });

@@ -378,6 +378,7 @@ export const en = {
   "toast.level.up": "The {name} thinks you're improving! {emoji}",
   "toast.level.down": "The {name} will keep things a little simpler for now. {emoji}",
   "toast.dismiss": "Dismiss",
+  "toast.fubuki": "🌸 Sakura fubuki! A gust of cherry petals sweeps through the town.",
   "labels.save": "Click to hear it and save it to your notebook",
   "labels.saved": "In your notebook",
   "labels.play": "Play the word",
