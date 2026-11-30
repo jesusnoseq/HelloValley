@@ -27,6 +27,11 @@ export type AiJsonSchema = {
   maximum?: number;
   minItems?: number;
   maxItems?: number;
+  /**
+   * On-device constraints only (Chrome's Prompt API accepts it; the cloud task schemas do not set
+   * it): `false` stops Gemini Nano from adding properties the schema does not name.
+   */
+  additionalProperties?: boolean;
 };
 
 const str = (description?: string): AiJsonSchema => ({ type: "string", ...(description ? { description } : {}) });

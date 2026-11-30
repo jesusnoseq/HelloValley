@@ -107,7 +107,10 @@ describe("NPC turn runner", () => {
     const warn = vi.fn();
     const result = await createNpcTurnRunner({ chat: port, cloudEnabled: true, warn }).run(input("ja", "B2", "パン"));
     expect(result).toMatchObject({ ok: true, attempts: 2 });
-    expect(warn).toHaveBeenCalledWith("ai: npc turn cloud attempt 1/2 too long", expect.objectContaining({ message: `answer longer than ${NPC_TURN_MAX_OUTPUT_CHARS} characters` }));
+    expect(warn).toHaveBeenCalledWith(
+      "ai: npc turn cloud attempt 1/2 too long",
+      expect.objectContaining({ message: expect.stringMatching(new RegExp(`^answer longer than ${NPC_TURN_MAX_OUTPUT_CHARS} characters, ending: …x{300}$`)) }),
+    );
     expect(calls[0]!.signal.aborted).toBe(true);
     expect(calls[1]!.message).toMatch(/far too long/);
   });
@@ -146,6 +149,17 @@ describe("NPC turn runner", () => {
     const runner = createNpcTurnRunner({ chat: cloud.port, cloudEnabled: true, warn: () => undefined, onDevice: { ready: () => true, chat: nano.port } });
     const result = await runner.run(input("es", "A1", "pan"));
     expect(nano.calls).toHaveLength(2);
+    expect(result).toMatchObject({ ok: true, source: "cloud", attempts: 1 });
+  });
+
+  it("goes to the cloud after one runaway on-device answer (no on-device retry)", async () => {
+    const cloud = scripted([JSON.stringify(BAKER_ES_A1_REPLY)]);
+    const nano = scripted(["x".repeat(NPC_TURN_MAX_OUTPUT_CHARS + 10), JSON.stringify(BAKER_ES_A1_REPLY)]);
+    const warn = vi.fn();
+    const runner = createNpcTurnRunner({ chat: cloud.port, cloudEnabled: true, warn, onDevice: { ready: () => true, chat: nano.port } });
+    const result = await runner.run(input("es", "A1", "pan"));
+    expect(nano.calls).toHaveLength(1);
+    expect(warn).toHaveBeenCalledWith("ai: npc turn on-device attempt 1/2 too long", expect.anything());
     expect(result).toMatchObject({ ok: true, source: "cloud", attempts: 1 });
   });
 

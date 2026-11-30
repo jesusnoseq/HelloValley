@@ -107,9 +107,12 @@ export interface NpcTurnRunner {
   canned(kind: CannedKind, context: Pick<NpcContextMessage, "lang" | "nativeLang">): NpcLine | null;
 }
 
+/** How much of a runaway answer's end the too-long warning shows (which field the model looped on). */
+const TOO_LONG_TAIL_CHARS = 300;
+
 class TooLongError extends Error {
-  constructor() {
-    super(`answer longer than ${NPC_TURN_MAX_OUTPUT_CHARS} characters`);
+  constructor(text: string) {
+    super(`answer longer than ${NPC_TURN_MAX_OUTPUT_CHARS} characters, ending: …${text.slice(-TOO_LONG_TAIL_CHARS)}`);
   }
 }
 
@@ -141,7 +144,7 @@ export function createNpcTurnRunner(deps: NpcTurnDeps): NpcTurnRunner {
     for await (const chunk of chat(request)) {
       text += chunk;
       // The per-turn output cap: stop reading (and paying for nothing) past it.
-      if (text.length > NPC_TURN_MAX_OUTPUT_CHARS) throw new TooLongError();
+      if (text.length > NPC_TURN_MAX_OUTPUT_CHARS) throw new TooLongError(text);
       if (onText) {
         const lines = streamedLineTexts(text);
         if (lines.length > shown) {
@@ -185,6 +188,9 @@ export function createNpcTurnRunner(deps: NpcTurnDeps): NpcTurnRunner {
         warn(`ai: npc turn ${source} attempt ${n}/${NPC_TURN_ATTEMPTS} ${tooLong ? "too long" : "failed"}`, error);
         lastError = tooLong ? "it was far too long; keep lines short" : "the call failed";
         lastCause = error;
+        // A runaway on-device answer loops again on the retry and costs another long generation:
+        // go to the cloud instead.
+        if (tooLong && !cloud) break;
       }
     }
     return { ok: false, rateLimited: false, error: lastCause };

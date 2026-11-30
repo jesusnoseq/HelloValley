@@ -1,8 +1,10 @@
 ---
 model: gemini-3.8-flash
 config:
-  temperature: 0.8
+  temperature: 0.5
   maxOutputTokens: 2048
+  thinkingConfig:
+    thinkingLevel: low
 input:
   schema:
     npc_name: string

@@ -1,8 +1,9 @@
 import { renderTemplateBody, splitDotprompt } from "../ai/dotprompt";
 import type { AiJsonSchema } from "../ai/schemas";
-import { POS_TAGS, TOKEN_LIMITS } from "../language/tokens";
+import { POS_TAGS } from "../language/tokens";
+import { MAX_ACTIONS_PER_TURN } from "./actions";
 import type { NpcTurnRequest } from "./prompt";
-import { NPC_EMOTIONS, NPC_TURN_MAX_LINES } from "./reply";
+import { NPC_EMOTIONS, NPC_TURN_MAX_LINES, NPC_TURN_MAX_SUGGESTIONS } from "./reply";
 
 /**
  * NPC turns on the player's own device (Chrome's Gemini Nano, through Firebase AI Logic in
@@ -16,12 +17,21 @@ import { NPC_EMOTIONS, NPC_TURN_MAX_LINES } from "./reply";
 
 const s = (): AiJsonSchema => ({ type: "string" });
 const i = (): AiJsonSchema => ({ type: "integer" });
-const obj = (properties: Record<string, AiJsonSchema>, required: string[]): AiJsonSchema => ({ type: "object", properties, required });
+// Closed objects: without it, Nano copies the line shape into suggested replies (a `tokens` list
+// and an `emotion` on each), which can double the answer's length.
+const obj = (properties: Record<string, AiJsonSchema>, required: string[]): AiJsonSchema => ({ type: "object", properties, required, additionalProperties: false });
+
+/**
+ * Most tokens per line in the on-device constraint: the longest line asked for is 30 words (C1+,
+ * `maxWordsPerLine`) plus punctuation. Tighter than `TOKEN_LIMITS.tokens`, which bounds any source.
+ */
+export const ON_DEVICE_MAX_TOKENS_PER_LINE = 40;
 
 /**
  * The `npc-turn` template's output schema as plain JSON Schema (the on-device `responseConstraint`).
- * The array bounds match `NpcTurnReplySchema`: without `minItems`, Gemini Nano answers
- * `"tokens": []` for every line, and the whole turn fails validation and falls back to the cloud.
+ * Every array is bounded: without `minItems`, Gemini Nano answers `"tokens": []` for every line
+ * (and the whole turn fails validation); without `maxItems`, it can loop on a list until the
+ * answer passes `NPC_TURN_MAX_OUTPUT_CHARS` and is aborted.
  */
 export const NPC_TURN_JSON_SCHEMA: AiJsonSchema = obj(
   {
@@ -39,7 +49,7 @@ export const NPC_TURN_JSON_SCHEMA: AiJsonSchema = obj(
           tokens: {
             type: "array",
             minItems: 1,
-            maxItems: TOKEN_LIMITS.tokens,
+            maxItems: ON_DEVICE_MAX_TOKENS_PER_LINE,
             items: obj({ surface: s(), lemma: s(), reading: s(), romanized: s(), gloss: s(), pos: { type: "string", enum: [...POS_TAGS] } }, ["surface", "gloss"]),
           },
         },
@@ -49,12 +59,14 @@ export const NPC_TURN_JSON_SCHEMA: AiJsonSchema = obj(
     suggestedReplies: {
       type: "array",
       description: "What the player could say back to the NPC next, in the player's voice (never the NPC's)",
+      maxItems: NPC_TURN_MAX_SUGGESTIONS,
       items: obj({ text: s(), reading: s(), translation: s() }, ["text", "translation"]),
     },
     correction: obj({ original: s(), better: s(), note: s() }, []),
     teach: obj({ phrase: s(), reading: s(), meaning: s() }, ["phrase"]),
     actions: {
       type: "array",
+      maxItems: MAX_ACTIONS_PER_TURN,
       items: obj({ type: s(), itemId: s(), qty: i(), price: i(), questId: s(), recipeId: s(), pct: i(), delta: i() }, ["type"]),
     },
   },
@@ -80,5 +92,11 @@ export function buildOnDeviceNpcTurnPrompt(templateSource: string, request: Pick
     .replace(/^\[(system|user)\]\s*$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
-  return `${system}\n\n# The player's new message\n${request.message}\n\nAnswer as ${npcName} with ONLY the JSON object.`;
+  return `${system}\n\n# The player's new message\n${request.message}\n\nAnswer as ${npcName} with ONLY the JSON object. ${ON_DEVICE_COMPACT_JSON}`;
 }
+
+/**
+ * Nano pretty-prints JSON unless told otherwise: in tests in Chrome, 40–46 % of an answer was
+ * indentation, which counts towards `NPC_TURN_MAX_OUTPUT_CHARS` and makes the turn slower.
+ */
+export const ON_DEVICE_COMPACT_JSON = "Write it as compact JSON on a single line, with no indentation or line breaks.";
