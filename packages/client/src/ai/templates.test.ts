@@ -77,9 +77,14 @@ describe("NPC turn runner", () => {
   });
 
   it("retries once with a repair note when the answer has the wrong shape", async () => {
-    const { port, calls } = scripted(['{"lines":[{"text":"Hola"}]}', JSON.stringify(BAKER_ES_A1_REPLY)]);
-    const result = await createNpcTurnRunner({ chat: port, cloudEnabled: true, warn: () => undefined }).run(input("es", "A1", "pan"));
+    const warn = vi.fn();
+    const bad = '{"lines":[{"text":"Hola"}]}';
+    const { port, calls } = scripted([bad, JSON.stringify(BAKER_ES_A1_REPLY)]);
+    const result = await createNpcTurnRunner({ chat: port, cloudEnabled: true, warn }).run(input("es", "A1", "pan"));
     expect(result).toMatchObject({ ok: true, attempts: 2 });
+    // The rejected first attempt is logged with its reason, even though the retry worked.
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(`ai: npc turn cloud attempt 1/2 invalid (${bad.length} chars)`, expect.stringMatching(/^lines\.0\./));
     expect(calls[1]!.message).toMatch(/^<player_text>pan<\/player_text>\nInput method: typed\n\n\(Your previous answer to this message could not be used: lines\.0\./);
     // The repair note is outside the quoted player text.
     expect(calls[1]!.message.indexOf("</player_text>")).toBeLessThan(calls[1]!.message.indexOf("could not be used"));
@@ -99,8 +104,10 @@ describe("NPC turn runner", () => {
 
   it("stops reading an answer past the per-turn output cap", async () => {
     const { port, calls } = scripted(["x".repeat(NPC_TURN_MAX_OUTPUT_CHARS + 10), JSON.stringify(BAKER_JA_B2_REPLY)]);
-    const result = await createNpcTurnRunner({ chat: port, cloudEnabled: true, warn: () => undefined }).run(input("ja", "B2", "パン"));
+    const warn = vi.fn();
+    const result = await createNpcTurnRunner({ chat: port, cloudEnabled: true, warn }).run(input("ja", "B2", "パン"));
     expect(result).toMatchObject({ ok: true, attempts: 2 });
+    expect(warn).toHaveBeenCalledWith("ai: npc turn cloud attempt 1/2 too long", expect.objectContaining({ message: `answer longer than ${NPC_TURN_MAX_OUTPUT_CHARS} characters` }));
     expect(calls[0]!.signal.aborted).toBe(true);
     expect(calls[1]!.message).toMatch(/far too long/);
   });

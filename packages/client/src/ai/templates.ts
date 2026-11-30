@@ -169,6 +169,9 @@ export function createNpcTurnRunner(deps: NpcTurnDeps): NpcTurnRunner {
         if (cloud) deps.budget?.charge("tokens", base.tokens + estimateTokens(text));
         const parsed = parseNpcTurnReply(text);
         if (parsed.ok) return { ok: true, reply: parsed.reply, attempts: n };
+        // Every rejected attempt is logged, including one a retry then fixes (the length helps
+        // spot an answer the model's output cap cut off mid-JSON).
+        warn(`ai: npc turn ${source} attempt ${n}/${NPC_TURN_ATTEMPTS} invalid (${text.length} chars)`, parsed.error);
         lastError = parsed.error;
         lastCause = parsed.error;
       } catch (error) {
@@ -178,7 +181,9 @@ export function createNpcTurnRunner(deps: NpcTurnDeps): NpcTurnRunner {
         // Out of quota (or rate limited): a repair retry would fail the same way and spend another
         // request, and "say that again" would blame the player.
         if (isRateLimited(error)) return { ok: false, rateLimited: true, error };
-        lastError = error instanceof TooLongError ? "it was far too long; keep lines short" : "the call failed";
+        const tooLong = error instanceof TooLongError;
+        warn(`ai: npc turn ${source} attempt ${n}/${NPC_TURN_ATTEMPTS} ${tooLong ? "too long" : "failed"}`, error);
+        lastError = tooLong ? "it was far too long; keep lines short" : "the call failed";
         lastCause = error;
       }
     }
