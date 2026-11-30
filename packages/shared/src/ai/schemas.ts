@@ -25,6 +25,7 @@ export type AiJsonSchema = {
   enum?: string[];
   minimum?: number;
   maximum?: number;
+  minItems?: number;
   maxItems?: number;
 };
 

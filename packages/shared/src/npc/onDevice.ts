@@ -1,6 +1,8 @@
 import { renderTemplateBody, splitDotprompt } from "../ai/dotprompt";
 import type { AiJsonSchema } from "../ai/schemas";
+import { POS_TAGS, TOKEN_LIMITS } from "../language/tokens";
 import type { NpcTurnRequest } from "./prompt";
+import { NPC_EMOTIONS, NPC_TURN_MAX_LINES } from "./reply";
 
 /**
  * NPC turns on the player's own device (Chrome's Gemini Nano, through Firebase AI Logic in
@@ -16,21 +18,29 @@ const s = (): AiJsonSchema => ({ type: "string" });
 const i = (): AiJsonSchema => ({ type: "integer" });
 const obj = (properties: Record<string, AiJsonSchema>, required: string[]): AiJsonSchema => ({ type: "object", properties, required });
 
-/** The `npc-turn` template's output schema as plain JSON Schema (the on-device `responseConstraint`). */
+/**
+ * The `npc-turn` template's output schema as plain JSON Schema (the on-device `responseConstraint`).
+ * The array bounds match `NpcTurnReplySchema`: without `minItems`, Gemini Nano answers
+ * `"tokens": []` for every line, and the whole turn fails validation and falls back to the cloud.
+ */
 export const NPC_TURN_JSON_SCHEMA: AiJsonSchema = obj(
   {
     lines: {
       type: "array",
+      minItems: 1,
+      maxItems: NPC_TURN_MAX_LINES,
       items: obj(
         {
           text: s(),
           reading: s(),
           translation: s(),
-          emotion: s(),
+          emotion: { type: "string", enum: [...NPC_EMOTIONS] },
           ttsTags: s(),
           tokens: {
             type: "array",
-            items: obj({ surface: s(), lemma: s(), reading: s(), romanized: s(), gloss: s(), pos: s() }, ["surface", "gloss"]),
+            minItems: 1,
+            maxItems: TOKEN_LIMITS.tokens,
+            items: obj({ surface: s(), lemma: s(), reading: s(), romanized: s(), gloss: s(), pos: { type: "string", enum: [...POS_TAGS] } }, ["surface", "gloss"]),
           },
         },
         ["text", "translation", "tokens"],

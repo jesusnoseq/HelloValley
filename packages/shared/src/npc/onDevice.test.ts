@@ -4,6 +4,8 @@ import { buildNpcTurnRequest } from "./prompt";
 import { npcContextFixture } from "./fixtures";
 import { buildOnDeviceNpcTurnPrompt, NPC_TURN_JSON_SCHEMA } from "./onDevice";
 import { splitDotprompt } from "../ai/dotprompt";
+import { POS_TAGS } from "../language/tokens";
+import { NPC_EMOTIONS, NPC_TURN_MAX_LINES, parseNpcTurnReply } from "./reply";
 
 const source = readFileSync(new URL("../ai/templates/npc-turn.prompt", import.meta.url), "utf8");
 const player = { name: "Lia", animal: "fox", apartmentId: "3B" };
@@ -31,6 +33,19 @@ describe("on-device NPC turn prompt", () => {
     const prompt = buildOnDeviceNpcTurnPrompt(source, request);
     expect(prompt).toMatch(/suggestedReplies are NOT your lines\. They are what the PLAYER \("Lia"\) could say back/);
     expect(NPC_TURN_JSON_SCHEMA.properties!.suggestedReplies!.description).toMatch(/player's voice/);
+  });
+
+  it("bounds lines and tokens like NpcTurnReplySchema, so Nano cannot answer an empty token list", () => {
+    const lines = NPC_TURN_JSON_SCHEMA.properties!.lines!;
+    expect(lines.minItems).toBe(1);
+    expect(lines.maxItems).toBe(NPC_TURN_MAX_LINES);
+    const line = lines.items!.properties!;
+    expect(line.tokens!.minItems).toBe(1);
+    expect(line.emotion!.enum).toEqual([...NPC_EMOTIONS]);
+    expect(line.tokens!.items!.properties!.pos!.enum).toEqual([...POS_TAGS]);
+    // An answer shaped like the one Nano gave without the bound is rejected by the parser.
+    const reply = { lines: [{ text: "¡Hola!", translation: "Hi!", tokens: [] }], suggestedReplies: [], actions: [] };
+    expect(parseNpcTurnReply(JSON.stringify(reply)).ok).toBe(false);
   });
 
   it("asks for the same fields as the template's output schema", () => {
