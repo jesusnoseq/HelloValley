@@ -78,7 +78,7 @@ export function langInfo(lang: string): LangInfo {
 /**
  * The speech bubble (GDD §6.1, build plan M19): the last lines of a speaker in the target
  * language, each word hoverable (lemma, reading, native gloss, part of speech) and clickable
- * (saved to the notebook), the sentence translation on hover (or the 🌐 button), and the 3-state
+ * (saved to the notebook), the sentence translation on a click of the 🌐 button, and the 3-state
  * script toggle (native / both / romanized) for non-Latin scripts, with furigana over kanji in
  * "both" for Japanese. Arabic, Hebrew and Persian lines are laid out right to left.
  * The `audio` slot holds the replay and 0.75× buttons (M22). The conversation panel (M23) shows it.
@@ -169,31 +169,28 @@ export interface LineProps {
 }
 
 /**
- * One line of NPC speech: hoverable, savable words, and its translation on hover or 🌐.
+ * One line of NPC speech: hoverable, savable words, and its translation on a click of 🌐.
  * Memoized: the conversation thread re-renders on every keystroke and streamed chunk.
  */
 export const SpeechLine = memo(function SpeechLine({ line, info, mode, nativeLang, source, onSave, onTranslationShown }: LineProps) {
   const { t } = useI18n();
   const id = useId();
-  const [hoverLine, setHoverLine] = useState(false);
-  // Hovering or focusing 🌐 peeks at the translation; clicking it pins it open until the next click.
-  const [globe, setGlobe] = useState<"off" | "peek" | "pinned">("off");
-  const peek = (on: boolean) => setGlobe((g) => (g === "pinned" ? g : on ? "peek" : "off"));
+  // Clicking 🌐 opens the translation; the next click closes it. Hovering does nothing.
+  const [open, setOpen] = useState(false);
   const [active, setActive] = useState<number | null>(null);
   const [saved, setSaved] = useState<ReadonlySet<number>>(() => new Set());
   const translationRef = useRef<HTMLParagraphElement>(null);
   const native = mode !== "romanized";
   const pieces = useMemo(() => (native ? linePieces(line, info.script) : romanizedPieces(line, info.script)), [native, line, info.script]);
   const hasTranslation = line.translation !== "";
-  const globeOpen = globe !== "off" && hasTranslation;
-  const showTranslation = globeOpen || (hoverLine && hasTranslation);
+  const showTranslation = open && hasTranslation;
   useEffect(() => {
     if (showTranslation) onTranslationShown?.(line);
   }, [showTranslation, line, onTranslationShown]);
   // The conversation thread scrolls: the newest line's translation opens below the fold.
   useEffect(() => {
-    if (globeOpen) translationRef.current?.scrollIntoView?.({ block: "nearest" });
-  }, [globeOpen]);
+    if (showTranslation) translationRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [showTranslation]);
 
   const save = (index: number) => {
     const draft = saveWordDraft(line, index, info.lang, info.script, source);
@@ -210,8 +207,6 @@ export const SpeechLine = memo(function SpeechLine({ line, info, mode, nativeLan
           lang={native ? info.lang : info.latinTag}
           dir={native && info.rtl ? "rtl" : "ltr"}
           style={{ fontFamily: fontStack(native ? info.script : "Latn") }}
-          onPointerEnter={() => setHoverLine(true)}
-          onPointerLeave={() => setHoverLine(false)}
         >
           {pieces.map((piece, i) =>
             piece.kind === "gap" ? (
@@ -238,11 +233,7 @@ export const SpeechLine = memo(function SpeechLine({ line, info, mode, nativeLan
           aria-label={t("speech.translation.show")}
           aria-expanded={showTranslation}
           aria-controls={`${id}-translation`}
-          onPointerEnter={() => peek(true)}
-          onPointerLeave={() => peek(false)}
-          onFocus={() => peek(true)}
-          onBlur={() => peek(false)}
-          onClick={() => setGlobe((g) => (g === "pinned" ? "off" : "pinned"))}
+          onClick={() => setOpen((o) => !o)}
         >
           <GlobeIcon />
         </button>

@@ -188,30 +188,29 @@ describe("words and translations", () => {
     off();
   });
 
-  it("shows the sentence translation when the line or the 🌐 button is hovered", () => {
+  it("does not show the sentence translation on hover or focus, only on a click of 🌐", () => {
     const { container } = renderFixture(fixture("es"));
     expect(screen.queryByText("Do you want a coffee with milk?")).toBeNull();
     fireEvent.pointerEnter(lineTexts(container)[0]!);
-    const translation = screen.getByText("Do you want a coffee with milk?");
-    expect(translation.getAttribute("lang")).toBe("en");
-    fireEvent.pointerLeave(lineTexts(container)[0]!);
     expect(screen.queryByText("Do you want a coffee with milk?")).toBeNull();
     const globes = screen.getAllByRole("button", { name: "Show the translation" });
+    fireEvent.pointerEnter(globes[1]!);
     fireEvent.focus(globes[1]!);
+    expect(screen.queryByText("It's sunny today.")).toBeNull();
+    fireEvent.click(globes[1]!);
     expect(screen.getByText("It's sunny today.")).toBeTruthy();
   });
 
-  it("keeps the translation open after a click on 🌐 and closes it on the next click", () => {
+  it("keeps the translation open until the next click on 🌐", () => {
     renderFixture(fixture("es"));
     const globe = screen.getAllByRole("button", { name: "Show the translation" })[0]!;
-    fireEvent.pointerEnter(globe);
-    fireEvent.focus(globe);
     fireEvent.click(globe);
+    const translation = screen.getByText("Do you want a coffee with milk?");
+    expect(translation.getAttribute("lang")).toBe("en");
     fireEvent.pointerLeave(globe);
     fireEvent.blur(globe);
     expect(screen.getByText("Do you want a coffee with milk?")).toBeTruthy();
     expect(globe.getAttribute("aria-expanded")).toBe("true");
-    fireEvent.pointerEnter(globe);
     fireEvent.click(globe);
     expect(screen.queryByText("Do you want a coffee with milk?")).toBeNull();
   });
