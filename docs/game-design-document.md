@@ -100,7 +100,7 @@ A shared chibi humanoid rig, about 2.5 heads tall, with rounded limbs and toy-li
 | Frog | Cheerful, quirky | Wide smile |
 | Sheep | Soft, dreamy | Wool cap mesh |
 | Deer | Graceful, gentle | Small antlers optional |
-| Celestial unicorn | Dreamy, curious | Gold horn, twilight mane and constellation freckles |
+| Unicorn | Dreamy, curious | Swirl horn, rainbow pom-pom mane and tail, rosy cheeks |
 | Octopus | Playful, inventive | Freckled mantle, four-tentacle beard, tentacle hands and feet |
 
 Fur colour comes from a per-animal set of 3–4 natural tints, so there are no neon foxes.

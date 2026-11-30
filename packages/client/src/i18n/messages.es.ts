@@ -124,7 +124,7 @@ export const es: Catalog = {
   "animal.frog": "Rana",
   "animal.sheep": "Oveja",
   "animal.deer": "Ciervo",
-  "animal.celestial_unicorn": "Unicornio celestial",
+  "animal.unicorn": "Unicornio",
   "animal.octopus": "Pulpo",
 
   "swatch.cream": "Crema",

@@ -202,10 +202,10 @@ export const ANIMALS = [
     ],
   },
   {
-    id: "celestial_unicorn",
-    englishName: "Celestial unicorn",
+    id: "unicorn",
+    englishName: "Unicorn",
     personality: "Dreamy, curious",
-    features: "Gold horn, twilight mane and constellation freckles",
+    features: "Swirl horn, rainbow pom-pom mane and tail, rosy cheeks",
     furTints: [
       { id: "pearl", hex: "#f3e8db" },
       { id: "opal", hex: "#dacede" },

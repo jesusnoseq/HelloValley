@@ -97,7 +97,7 @@ service cloud.firestore {
     function isAnimalId(value) {
       return value in ['fox', 'rabbit', 'cat', 'dog', 'bear', 'red_panda', 'raccoon', 'hedgehog',
                        'otter', 'capybara', 'koala', 'penguin', 'owl', 'frog', 'sheep', 'deer',
-                       'celestial_unicorn', 'octopus'];
+                       'unicorn', 'octopus'];
     }
 
     function isSwatchId(value) {

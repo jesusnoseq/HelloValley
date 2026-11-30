@@ -627,21 +627,21 @@
       ]
     },
     {
-      "id": "celestial_unicorn",
-      "file": "animal.celestial_unicorn.glb",
-      "tris": 2546,
+      "id": "unicorn",
+      "file": "animal.unicorn.glb",
+      "tris": 2734,
       "parts": [
         {
           "name": "head",
           "socket": "head",
           "default": true,
-          "tris": 2170
+          "tris": 2254
         },
         {
           "name": "tail",
           "socket": "tail",
           "default": true,
-          "tris": 376
+          "tris": 480
         }
       ],
       "sockets": [

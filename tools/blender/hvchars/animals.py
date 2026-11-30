@@ -345,60 +345,56 @@ def deer() -> AnimalBuild:
     return h.build()
 
 
-def celestial_unicorn() -> AnimalBuild:
-    h = Head("celestial_unicorn", Skull(r=(0.218, 0.212, 0.223)), eye_x=0.115, eye_z=0.282)
-    dusk, lilac, gold = "#8875b4", "#c3a6df", "#ecc679"
-    # Broad at the cheeks, then a short sloping bridge and a softly rounded tip.
-    h.s.sweep([((0, -.10, .209), .128, .113), ((0, -.162, .196), .117, .095),
-               ((0, -.212, .182), .099, .079), ((0, -.251, .17), .081, .061),
-               ((0, -.277, .165), .071, .050), ((0, -.294, .165), .053, .038),
-               ((0, -.302, .165), .031, .023), ((0, -.305, .165), .011, .009)],
-              "fur", sides=16)
+RAINBOW = ("#f4a7b9", "#f8c39b", "#f5df94", "#b5e0ac", "#a7d0ef", "#c6b0ea")
+
+
+def unicorn() -> AnimalBuild:
+    """A storybook unicorn: rainbow pom-pom mane and tail, a soft-serve horn, leaf ears,
+    a rounded snout, rosy cheeks and a lash at each eye."""
+    sk = Skull(r=(0.225, 0.21, 0.222))
+    h = Head("unicorn", sk, eye_x=0.1, eye_z=0.275)
+    h.face((0.0, -0.195, 0.16), (0.128, 0.118, 0.092), slot="fur")
     for sign in (-1, 1):
-        h.s.ellipsoid((sign * .043, -.296, .178), (.010, .004, .006), "markings", "#96848f",
-                      rot=(12, -sign * 20, sign * 24))
-    smile = [(-.029, -.297, .144), (0, -.301, .14), (.029, -.297, .144)]
-    h.s.chain(smile, .0025, "markings", "#b29da4", detail=2)
-    _ears_cone(h.s, (0.13, 0.025, 0.397), (0.172, 0.041, 0.555), 0.063, inner="#dbaec9")
+        h.s.ellipsoid(h.on_face(sign * 0.04, 0.175, out=-0.004), (0.011, 0.006, 0.008), "markings", "#9c7f88", detail=1)
+    h.s.chain([h.on_face(x, 0.128 + 0.02 * (x / 0.035) ** 2, out=-0.002) for x in (-0.035, 0.0, 0.035)], 0.004, "markings", "#a88a92", detail=2)
+    h.s.mirrored(lambda s: h.s.ellipsoid(h.on_face(s * 0.152, 0.2, out=-0.004), (0.032, 0.01, 0.02), "markings", "#f3aeb8", detail=1))
 
-    # A single crest sweeps from the brow, between the ears and down the nape.
-    # The second lock parts at the poll and curls around the horn onto the forehead.
-    h.s.sweep([((-.04, -.16, .38), .008, .01), ((-.039, -.13, .42), .055, .035),
-               ((-.015, -.067, .464), .08, .043), ((.008, .015, .476), .087, .052),
-               ((.035, .10, .456), .095, .056), ((.059, .163, .409), .10, .057),
-               ((.073, .202, .335), .102, .055), ((.075, .225, .258), .096, .056),
-               ((.057, .242, .181), .077, .048), ((.025, .253, .118), .052, .035),
-               ((-.016, .256, .079), .026, .018), ((-.049, .249, .068), .004, .004)], "markings", dusk)
-    h.s.sweep([((-.042, .028, .463), .026, .018), ((-.016, -.022, .48), .062, .04),
-               ((.035, -.081, .465), .065, .039), ((.077, -.125, .431), .06, .034),
-               ((.098, -.154, .395), .049, .027), ((.091, -.177, .363), .032, .018),
-               ((.063, -.183, .343), .014, .009), ((.043, -.184, .341), .003, .003)], "markings", lilac)
-    h.s.sweep([((.052, .023, .512), .02, .013), ((.084, .114, .497), .035, .02),
-               ((.106, .194, .44), .038, .024), ((.122, .246, .35), .034, .025),
-               ((.128, .269, .276), .027, .02), ((.119, .276, .213), .018, .014),
-               ((.093, .28, .162), .003, .004)], "markings", lilac)
+    def lashes(sign: float) -> None:
+        x, y, z = h.on_face(sign * h.eye_x, h.eye_z)
+        h.s.capsule((x + sign * 0.024, y + 0.002, z + 0.026), (x + sign * 0.038, y + 0.004, z + 0.034), 0.003, "markings", DARK, detail=1)
 
-    # Three narrowing facets and slanted bands keep the horn legible at town scale.
-    h.s.cone((0, -0.09, 0.418), (0, -0.145, 0.656), 0.055, "markings", gold, sides=10)
-    for z, y, radius in ((0.466, -0.101, 0.044), (0.529, -0.116, 0.029), (0.584, -0.128, 0.017)):
-        h.s.torus((0, y, z), radius, 0.004, "markings", "#fff0bb", rot=(13, -15, 0), detail=1)
+    h.s.mirrored(lashes)
 
-    # One four-point star and two satellites, asymmetrical like a tiny constellation.
-    star = h.on_face(0.158, 0.227, out=0.006)
-    for width, height in ((0.021, 0.006), (0.006, 0.024)):
-        h.s.ellipsoid(star, (width, 0.009, height), "markings", gold, rot=(0, -12, 40), detail=1)
-    for x, z in ((0.182, 0.251), (0.186, 0.216)):
-        h.s.ellipsoid(h.on_face(x, z, out=0.003), 0.008, "markings", gold, detail=1)
+    def ear(sign: float) -> None:
+        rot = (8.0, -sign * 18.0, 0.0)
+        h.s.ellipsoid((sign * 0.14, 0.035, 0.45), (0.05, 0.028, 0.105), "fur", rot=rot)
+        h.s.ellipsoid((sign * 0.142, 0.01, 0.452), (0.03, 0.01, 0.074), "markings", "#efb9c8", rot=rot, detail=1)
 
-    h.tail.sweep([((0, 0, .005), .034, .033), ((.006, .06, .046), .043, .042),
-                  ((.02, .123, .058), .058, .057), ((.046, .174, .024), .068, .061),
-                  ((.071, .21, -.043), .071, .052), ((.082, .246, -.113), .056, .04),
-                  ((.069, .283, -.16), .034, .023), ((.036, .313, -.175), .013, .01),
-                  ((.018, .322, -.17), .003, .003)], "markings", dusk)
-    h.tail.sweep([((.023, .027, .038), .012, .01), ((.037, .076, .081), .02, .018),
-                  ((.056, .134, .084), .024, .018), ((.09, .179, .043), .027, .023),
-                  ((.127, .213, -.029), .024, .019), ((.132, .251, -.095), .017, .012),
-                  ((.11, .277, -.138), .004, .004)], "markings", lilac)
+    h.s.mirrored(ear)
+
+    # Soft-serve horn: stacked, shrinking pearl and pink swirls with a pointed tip.
+    pearl, pink = "#fbf3ea", RAINBOW[0]
+    for k, (z, r, hz) in enumerate(((0.44, 0.054, 0.04), (0.508, 0.045, 0.036), (0.57, 0.036, 0.031), (0.624, 0.027, 0.027))):
+        h.s.ellipsoid((0.0, -0.095 - 0.014 * k, z), (r, r, hz), "markings", pink if k % 2 else pearl, rot=(0.0, 0.0, 30.0 * k))
+    h.s.cone((0.0, -0.15, 0.636), (0.0, -0.162, 0.725), 0.02, "markings", pearl, sides=8)
+
+    # Pom-pom mane over the crown and down the nape, one rainbow colour per tuft (each with a
+    # low-detail side puff, to stay in the animal tri budget), and two forelock puffs by the horn.
+    for k, theta in enumerate((82.0, 106.0, 130.0, 154.0, 178.0, 200.0)):
+        t = math.radians(theta)
+        d = (0.0, -math.cos(t), math.sin(t))
+        c = tuple(sk.c[i] + d[i] * sk.r[i] * 0.97 for i in range(3))
+        side = 0.018 if k % 2 else -0.018
+        r = 0.078 - 0.004 * k
+        h.s.ellipsoid((c[0] + side, c[1], c[2]), (r, r * 0.92, r * 0.92), "markings", RAINBOW[k])
+        h.s.ellipsoid((c[0] - side * 2.2, c[1] + 0.02, c[2] + 0.012), r * 0.62, "markings", RAINBOW[k], detail=1)
+    for sign, colour in ((-1, RAINBOW[0]), (1, RAINBOW[5])):
+        h.s.ellipsoid((sign * 0.088, -0.14, 0.375), (0.036, 0.03, 0.032), "markings", colour)
+
+    # Tail: a rainbow of puffs arching up and back, then drooping.
+    for k, ((x, y, z), r) in enumerate((((0.0, 0.035, 0.03), 0.05), ((0.004, 0.095, 0.08), 0.058), ((0.01, 0.165, 0.088), 0.062),
+                                         ((0.016, 0.225, 0.045), 0.06), ((0.02, 0.26, -0.025), 0.055), ((0.02, 0.272, -0.095), 0.048))):
+        h.tail.ellipsoid((x, y, z), r, "markings", RAINBOW[k])
     return h.build()
 
 
@@ -493,7 +489,7 @@ ANIMALS: Dict[str, Callable[[], AnimalBuild]] = {
     "frog": frog,
     "sheep": sheep,
     "deer": deer,
-    "celestial_unicorn": celestial_unicorn,
+    "unicorn": unicorn,
     "octopus": octopus,
 }
 ANIMAL_IDS: Tuple[str, ...] = tuple(ANIMALS)

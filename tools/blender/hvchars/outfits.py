@@ -72,7 +72,7 @@ FUR_HEX: Dict[str, Tuple[str, ...]] = {
     "frog": ("#7fa75a", "#6b8b4a", "#a6c46a", "#8a8f4e"),
     "sheep": ("#f2efe8", "#e6dac4", "#a9a6a2", "#3d3936"),
     "deer": ("#b98556", "#93603b", "#a8764a"),
-    "celestial_unicorn": ("#f3e8db", "#dacede", "#a8b3c6"),
+    "unicorn": ("#f3e8db", "#dacede", "#a8b3c6"),
     "octopus": ("#e9846c", "#dc8fa0", "#a98cc4", "#c9a27a"),
 }
 FUR_TINT_IDS: Dict[str, Tuple[str, ...]] = {
