@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --ground: #1f1a14;
+        --cream: #fbf5e9;
+        --ink: #3b3226;
+        --coral: #b8492f;
+        --sage: #6d8f6a;
+        --font: "Nunito", "Noto Sans JP", sans-serif;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ground); font-family: var(--font); }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--ground); }
+
+      /* Footage: an untimed frame (crop + zoom) around a timed video. */
+      .frame { position: absolute; inset: 0; overflow: hidden; }
+      .zoom { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 960px 540px; }
+      .zoom video { width: 1920px; height: 1080px; display: block; }
+
+      /* Title + outro cards */
+      .card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--cream); }
+      .shade { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(31, 26, 20, 0.35), rgba(31, 26, 20, 0.85)); }
+      .logo { font-size: 150px; font-weight: 800; letter-spacing: -0.04em; color: var(--cream); text-shadow: 0 8px 40px rgba(0, 0, 0, 0.45); }
+      .logo span { color: #f2b880; }
+      .tag { margin-top: 18px; font-size: 44px; font-weight: 500; max-width: 1400px; line-height: 1.25; color: #f3e9d6; text-shadow: 0 4px 24px rgba(0, 0, 0, 0.5); }
+      .sub { margin-top: 34px; font-size: 30px; color: #e9dcc4; opacity: 0.9; }
+      .pills { margin-top: 44px; display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; max-width: 1500px; }
+      .pill { padding: 12px 26px; border-radius: 999px; background: rgba(251, 245, 233, 0.12); border: 2px solid rgba(251, 245, 233, 0.35); font-size: 28px; color: var(--cream); }
+
+      /* Captions: a lower third */
+      .cap { position: absolute; left: 50%; bottom: 46px; padding: 18px 38px; border-radius: 22px; background: rgba(251, 245, 233, 0.96); color: var(--ink); font-size: 40px; font-weight: 600; white-space: nowrap; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35); border: 3px solid rgba(224, 122, 95, 0.55); }
+      .cap em { font-style: normal; color: var(--coral); }
+      .cap.top { bottom: auto; top: 40px; }
+      /* Chapter chip */
+      .chap { position: absolute; left: 40px; top: 36px; padding: 12px 26px; border-radius: 999px; background: var(--coral); color: #fff; font-size: 30px; font-weight: 700; box-shadow: 0 8px 26px rgba(0, 0, 0, 0.3); }
+      .chap b { opacity: 0.75; margin-right: 10px; }
+
+      /* Split screen for the player chat */
+      .bg-split { position: absolute; inset: 0; background: linear-gradient(135deg, #2b241b, #3a3024); }
+      .pane { position: absolute; top: 150px; height: 660px; overflow: hidden; border-radius: 26px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45); border: 4px solid rgba(251, 245, 233, 0.85); opacity: 0; }
+      .pane .zoom { transform-origin: 0 0; }
+      #paneSam { left: 30px; width: 1150px; }
+      #paneMika { left: 1210px; width: 680px; }
+      .who { position: absolute; top: 88px; font-size: 34px; font-weight: 700; color: var(--cream); }
+      .who small { font-weight: 500; font-size: 28px; opacity: 0.8; margin-left: 10px; }
+      #whoSam { left: 40px; }
+      #whoMika { left: 1220px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="169" data-width="1920" data-height="1080">
+      <!-- ============ 0 · Title (0–6.5) ============ -->
+      <div class="frame" id="fTitle"><div data-layout-allow-overflow class="zoom" id="zTitle">
+        <video id="vTitle" src="assets/town.mp4" muted playsinline data-start="0" data-duration="6.5" data-media-start="7.5" data-track-index="0"></video>
+      </div></div>
+      <div id="titleCard" class="card clip" data-start="0" data-duration="6.5" data-track-index="5">
+        <div class="shade"></div>
+        <div style="position: relative">
+          <div class="logo">Hello<span>Valley</span></div>
+          <div class="tag">A cozy multiplayer town where every villager speaks the language you're learning</div>
+          <div class="sub">Built for the Firebase Hybrid AI hackathon · Chrome desktop</div>
+        </div>
+      </div>
+      <audio id="musicA" src="assets/music-japanese-day.ogg" data-start="0" data-duration="24" data-media-start="0" data-volume="0.55" data-fade-in="0.6" data-fade-out="1.5" data-track-index="9"></audio>
+      <audio id="musicB" src="assets/music-japanese-day.ogg" data-start="23" data-duration="12.3" data-media-start="0" data-volume="0.45" data-fade-in="1" data-fade-out="2" data-track-index="10"></audio>
+
+      <!-- ============ 1 · Onboarding (6.5–35.3) ============ -->
+      <div class="frame"><div data-layout-allow-overflow class="zoom" id="zOnb">
+        <video id="vOnb1" src="assets/onboarding.mp4" muted playsinline data-start="6.5" data-duration="24.3" data-media-start="0.5" data-playback-rate="1.35" data-track-index="0"></video>
+        <video id="vOnb2" src="assets/onboarding.mp4" muted playsinline data-start="30.8" data-duration="4.5" data-media-start="34" data-track-index="1"></video>
+      </div></div>
+      <div class="chap clip" id="chap1" data-start="6.5" data-duration="28.8" data-track-index="6"><b>1</b>Moving in</div>
+      <div class="cap clip" id="c1a" data-start="6.7" data-duration="2.4" data-track-index="7">Choose the language you speak best…</div>
+      <div class="cap clip" id="c1b" data-start="9.1" data-duration="3.0" data-track-index="7">…and the one you want to learn: <em>日本語</em></div>
+      <div class="cap clip" id="c1c" data-start="12.1" data-duration="2.9" data-track-index="7">Say how much you already know</div>
+      <div class="cap clip" id="c1d" data-start="15" data-duration="8.9" data-track-index="7">Create your character</div>
+      <div class="cap clip" id="c1e" data-start="23.9" data-duration="3.0" data-track-index="7">Pick your town's style</div>
+      <div class="cap clip" id="c1f" data-start="26.9" data-duration="3.9" data-track-index="7">Get the key to your apartment</div>
+      <div class="cap clip" id="c1g" data-start="30.8" data-duration="4.5" data-track-index="7">…and move into the valley</div>
+
+      <!-- ============ 2 · Town (35.3–42.3) ============ -->
+      <div class="frame"><div data-layout-allow-overflow class="zoom" id="zTown">
+        <video id="vTown" src="assets/town.mp4" playsinline data-has-audio="true" data-start="35.3" data-duration="7" data-media-start="7.5" data-volume="0.9" data-fade-in="0.5" data-track-index="0"></video>
+      </div></div>
+      <div class="cap clip" id="c2" data-start="35.6" data-duration="6.7" data-track-index="7">A miniature diorama town where <em>everyone speaks Japanese</em></div>
+
+      <!-- ============ 3 · NPC (42.3–86) ============ -->
+      <div class="frame"><div data-layout-allow-overflow class="zoom" id="zNpcA">
+        <video id="vNpcA" src="assets/npc1.mp4" playsinline data-has-audio="true" data-start="42.3" data-duration="8" data-media-start="0.5" data-track-index="0"></video>
+      </div></div>
+      <div class="frame"><div data-layout-allow-overflow class="zoom" id="zNpcB">
+        <video id="vNpcB" src="assets/npc1.mp4" playsinline data-has-audio="true" data-start="50.3" data-duration="35.7" data-media-start="24.5" data-volume="1.4" data-track-index="1"></video>
+      </div></div>
+      <div class="chap clip" id="chap2" data-start="42.3" data-duration="43.7" data-track-index="6"><b>2</b>Talking to villagers</div>
+      <div class="cap clip" id="c3a" data-start="42.5" data-duration="2.3" data-track-index="7">Walk up to the Baker and press <em>F</em></div>
+      <div class="cap clip" id="c3b" data-start="44.8" data-duration="5.5" data-track-index="7">Suggested replies show their reading and meaning</div>
+      <div class="cap clip top" id="c3c" data-start="50.5" data-duration="8.3" data-track-index="7">The Baker answers in character: <em>Gemini Nano, on-device</em></div>
+      <div class="cap clip top" id="c3d" data-start="58.8" data-duration="7" data-track-index="7">Hover any word for its meaning, click to <em>save it</em></div>
+      <div class="cap clip top" id="c3e" data-start="65.8" data-duration="6" data-track-index="7">Switch between kana and <em>rōmaji</em></div>
+      <div class="cap clip top" id="c3f" data-start="71.8" data-duration="4.5" data-track-index="7">🌐 Show the translation in your language</div>
+      <div class="cap clip top" id="c3g" data-start="76.3" data-duration="6" data-track-index="7">Replay the voice at <em>0.75×</em></div>
+      <div class="cap clip top" id="c3h" data-start="82.3" data-duration="3.7" data-track-index="7">Buy bread: <em>the server</em> checks prices and coins</div>
+
+      <!-- ============ 4 · Object names (86–101) ============ -->
+      <div class="frame"><div data-layout-allow-overflow class="zoom" id="zLab">
+        <video id="vLab" src="assets/labels.mp4" playsinline data-has-audio="true" data-start="86" data-duration="15" data-media-start="1.5" data-volume="1.4" data-track-index="0"></video>
+      </div></div>
+      <div class="chap clip" id="chap3" data-start="86" data-duration="15" data-track-index="6"><b>3</b>Words everywhere</div>
+      <div class="cap clip" id="c4a" data-start="86.3" data-duration="7" data-track-index="7">Hover any object to see its name: <em>オーブン</em> · ōbun</div>
+      <div class="cap clip" id="c4b" data-start="93.3" data-duration="7.7" data-track-index="7">Click it to <em>hear it</em> and save it to your notebook</div>
+
+      <!-- ============ 5 · Player chat (101–144) ============ -->
+      <div class="bg-split clip" id="split" data-start="101" data-duration="43" data-track-index="2"></div>
+      <div class="pane" id="paneSam"><div data-layout-allow-overflow class="zoom" id="zSam">
+        <video id="vSam" src="assets/p2p.mp4" playsinline data-has-audio="true" data-start="101" data-duration="43" data-media-start="13" data-track-index="3"></video>
+      </div></div>
+      <div class="pane" id="paneMika"><div data-layout-allow-overflow class="zoom" id="zMika">
+        <video id="vMika" src="assets/p2p_mika.mp4" muted playsinline data-start="101" data-duration="43" data-media-start="12.92" data-track-index="4"></video>
+      </div></div>
+      <div class="who clip" id="whoSam" data-start="101" data-duration="43" data-track-index="5">Sam <small>English → learning Japanese</small></div>
+      <div class="who clip" id="whoMika" data-start="101" data-duration="43" data-track-index="5">Mika <small>Spanish → learning English</small></div>
+      <div class="chap clip" id="chap4" data-start="101" data-duration="43" data-track-index="6" style="top: 22px"><b>4</b>Meeting other players</div>
+      <div class="cap clip" id="c5a" data-start="101.2" data-duration="7.8" data-track-index="7">Mika writes to Sam in <em>Spanish</em>…</div>
+      <div class="cap clip" id="c5b" data-start="109" data-duration="3" data-track-index="7">…Sam reads it in <em>Japanese</em>, translated on-device</div>
+      <div class="cap clip" id="c5c" data-start="112" data-duration="6" data-track-index="7">Hover a line to see the original</div>
+      <div class="cap clip" id="c5d" data-start="118" data-duration="4" data-track-index="7">Words in chat can be saved too</div>
+      <div class="cap clip" id="c5e" data-start="122" data-duration="9" data-track-index="7">Sam answers in Japanese…</div>
+      <div class="cap clip" id="c5f" data-start="131" data-duration="5" data-track-index="7">…and Mika reads it in <em>English</em></div>
+      <div class="cap clip" id="c5g" data-start="136" data-duration="8" data-track-index="7">Everyone practices their own language, together</div>
+
+      <!-- ============ 6 · Notebook (144–161) ============ -->
+      <div class="frame"><div data-layout-allow-overflow class="zoom" id="zNote">
+        <video id="vNote" src="assets/labels.mp4" playsinline data-has-audio="true" data-start="144" data-duration="17" data-media-start="28.5" data-volume="1.4" data-track-index="0"></video>
+      </div></div>
+      <div class="chap clip" id="chap5" data-start="144" data-duration="17" data-track-index="6" style="left: auto; right: 40px"><b>5</b>Your notebook</div>
+      <div class="cap clip" id="c6a" data-start="144.3" data-duration="8" data-track-index="7">Every saved word remembers where you found it</div>
+      <div class="cap clip" id="c6b" data-start="152.3" data-duration="8.7" data-track-index="7">Spaced-repetition review keeps them fresh</div>
+
+      <!-- ============ 7 · Outro (161–169) ============ -->
+      <div id="outro" class="card clip" data-start="161" data-duration="8" data-track-index="5" style="background: radial-gradient(ellipse at center, #3a3024, #1f1a14)">
+        <div class="logo" style="font-size: 120px">Hello<span>Valley</span></div>
+        <div class="tag" style="font-size: 40px">Say hello. Learn a language. Make friends.</div>
+        <div class="pills">
+          <div class="pill">Gemini Nano on-device</div>
+          <div class="pill">Firebase AI Logic</div>
+          <div class="pill">Firestore</div>
+          <div class="pill">Colyseus multiplayer</div>
+          <div class="pill">React Three Fiber</div>
+        </div>
+        <div class="sub">hellovalley.app</div>
+      </div>
+      <audio id="musicOut" src="assets/music-japanese-day.ogg" data-start="160.5" data-duration="8.5" data-media-start="4" data-volume="0.6" data-fade-in="0.8" data-fade-out="2" data-track-index="11"></audio>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      gsap.set(".cap", { xPercent: -50 });
+      const fadeIn = (sel, t, d = 0.35) => tl.fromTo(sel, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: d, ease: "power2.out" }, t);
+      const fadeOut = (sel, t, d = 0.3) => tl.to(sel, { opacity: 0, duration: d, ease: "power1.in" }, t);
+
+      // Title: slow push on the town, logo rises.
+      tl.fromTo("#zTitle", { scale: 1.08 }, { scale: 1.18, duration: 6.5, ease: "none" }, 0);
+      tl.fromTo("#titleCard .logo", { opacity: 0, y: 30, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 1.1, ease: "power3.out" }, 0.3);
+      tl.fromTo("#titleCard .tag", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.9, ease: "power2.out" }, 1.2);
+      tl.fromTo("#titleCard .sub", { opacity: 0 }, { opacity: 1, duration: 0.8 }, 2.2);
+      tl.fromTo("#titleCard .shade", { opacity: 1 }, { opacity: 1, duration: 0.1 }, 0);
+      tl.to("#titleCard", { opacity: 0, duration: 0.6, ease: "power1.in" }, 5.9);
+
+      // Onboarding: gentle zoom into the wizard card.
+      tl.fromTo("#zOnb", { scale: 1.0, transformOrigin: "960px 540px" }, { scale: 1.32, duration: 1.2, ease: "power2.inOut" }, 6.5);
+      tl.to("#zOnb", { scale: 1.0, duration: 0.8, ease: "power2.inOut" }, 30.6);
+
+      // Town: slow drift.
+      tl.fromTo("#zTown", { scale: 1.12, x: 40 }, { scale: 1.2, x: -40, duration: 7, ease: "none" }, 35.3);
+
+      // NPC A: zoom toward the suggestions; NPC B: frame the panel and the Baker.
+      tl.set("#zNpcA", { transformOrigin: "960px 1080px", scale: 1 }, 42.3);
+      tl.to("#zNpcA", { scale: 1.6, duration: 1.2, ease: "power2.inOut" }, 43.6);
+      tl.set("#zNpcB", { transformOrigin: "960px 1080px", scale: 1.6 }, 50.3);
+      tl.to("#zNpcB", { scale: 1.385, duration: 1.4, ease: "power2.inOut" }, 51.5);
+
+      // Labels: zoom into the bakery room.
+      tl.set("#zLab", { transformOrigin: "1000px 420px", scale: 1 }, 86);
+      tl.to("#zLab", { scale: 1.55, duration: 1.4, ease: "power2.inOut" }, 86.2);
+
+      // Player chat: each pane shows the lower-left of its player's screen (chat + characters).
+      tl.set("#zSam", { scale: 1.08, x: 0, y: -440 * 1.08 }, 101);
+      tl.to("#zSam", { scale: 1.5, y: -600 * 1.5, duration: 1.2, ease: "power2.inOut" }, 107.6);
+      tl.set("#zMika", { scale: 1.12, x: 0, y: -485 * 1.12 }, 101);
+      fadeIn("#paneSam", 101, 0.5);
+      fadeIn("#paneMika", 101.15, 0.5);
+      fadeIn("#whoSam", 101.2);
+      fadeIn("#whoMika", 101.35);
+      fadeOut("#paneSam, #paneMika", 143.6, 0.4);
+
+      // Notebook: zoom into the panel in the lower-left corner.
+      tl.set("#zNote", { transformOrigin: "0px 1080px", scale: 1 }, 144);
+      tl.to("#zNote", { scale: 2.15, duration: 1.3, ease: "power2.inOut" }, 144.4);
+
+      // Outro
+      tl.fromTo("#outro .logo", { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 1, ease: "power3.out" }, 161.2);
+      tl.fromTo("#outro .tag", { opacity: 0 }, { opacity: 1, duration: 0.8 }, 161.9);
+      tl.fromTo("#outro .pill", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.5, stagger: 0.12, ease: "power2.out" }, 162.5);
+      tl.fromTo("#outro .sub", { opacity: 0 }, { opacity: 1, duration: 0.8 }, 163.6);
+      tl.to("#outro", { opacity: 0, duration: 1.0 }, 168);
+
+      // Captions and chapter chips fade in (they disappear with their clip window).
+      document.querySelectorAll(".cap, .chap").forEach((el) => {
+        const s = parseFloat(el.dataset.start);
+        const d = parseFloat(el.dataset.duration);
+        fadeIn("#" + el.id, s, 0.3);
+        fadeOut("#" + el.id, s + d - 0.25, 0.25);
+      });
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
