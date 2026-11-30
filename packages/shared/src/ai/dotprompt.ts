@@ -11,9 +11,9 @@
 
 export const PROMPT_TEMPLATE_IDS = {
   /** npc-runtime.md §1: one NPC dialogue turn (template chat in the cloud; rendered locally for Gemini Nano). */
-  npcTurn: "npc-turn-v1-0-1",
+  npcTurn: "npc-turn-v1-0-2",
   /** npc-runtime.md §3: 4 cached openers per NPC × language × level × time × friendship band. */
-  npcOpener: "npc-opener-v1-0-1",
+  npcOpener: "npc-opener-v1-0-2",
 } as const;
 export type PromptTemplateName = keyof typeof PROMPT_TEMPLATE_IDS;
 

@@ -120,11 +120,12 @@ Set `PROJECT=hellovalley-app` in your Bash session before running commands that 
 
    | Template id | Source file |
    |---|---|
-   | `npc-turn-v1-0-1` | `packages/shared/src/ai/templates/npc-turn.prompt` |
-   | `npc-opener-v1-0-1` | `packages/shared/src/ai/templates/npc-opener.prompt` |
+   | `npc-turn-v1-0-3` | `packages/shared/src/ai/templates/npc-turn.prompt` |
+   | `npc-opener-v1-0-2` | `packages/shared/src/ai/templates/npc-opener.prompt` |
 
-   The ids must match `PROMPT_TEMPLATE_IDS` in `packages/shared/src/ai/dotprompt.ts` and the defaults in
-   `remoteconfig.template.json`. Paste the files as they are in git: the shared tests check the variables
+   Keep the active ids in `PROMPT_TEMPLATE_IDS` in `packages/shared/src/ai/dotprompt.ts` and in
+   `remoteconfig.template.json` in sync. Keep `npc-turn-v1-0-2` active while any served client requires the
+   `translation` field in turn replies; `npc-turn-v1-0-3` omits it. Paste the files as they are in git: the shared tests check the variables
    against the builders. Lock or protect the templates if the console offers it. In output schemas, write
    arrays of objects as JSON Schema (`type: array` / `items:`), not Picoschema `name(array):` with nested
    fields: the AI Logic converter drops those fields and every call fails with a 400 ("schema at top-level
